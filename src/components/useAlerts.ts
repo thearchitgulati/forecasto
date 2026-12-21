@@ -28,6 +28,12 @@ export function useAlerts(ctx: Ctx): AlertsApi {
 
   useEffect(() => {
     let live = true;
+    // Soak mode: opening the app once with ?alerts=beta turns alerts on for this browser.
+    const q = new URLSearchParams(location.search);
+    if (q.get("alerts") === "beta") {
+      store.setBeta();
+      history.replaceState(null, "", location.pathname);
+    }
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setAvail(availability());
     serverKey().then((k) => live && setEnabled(!!k));

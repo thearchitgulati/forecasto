@@ -3,7 +3,7 @@
 
 import type { Place, Prefs, Units } from "./types";
 import { isStandalone } from "./analytics";
-import type { AlertPrefs } from "./storage";
+import { store, type AlertPrefs } from "./storage";
 
 export type Availability = "unsupported" | "needs-install" | "denied" | "ready";
 
@@ -26,7 +26,7 @@ const toBytes = (b64: string) => {
 
 export async function serverKey(): Promise<string | null> {
   try {
-    const j = (await (await fetch("/api/push/key")).json()) as { enabled?: boolean; key?: string };
+    const j = (await (await fetch(`/api/push/key${store.getBeta() ? "?beta=1" : ""}`)).json()) as { enabled?: boolean; key?: string };
     return j.enabled && j.key ? j.key : null;
   } catch {
     return null;
