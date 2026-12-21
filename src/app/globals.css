@@ -997,22 +997,56 @@ a {
   line-height: 1;
 }
 
-/* Data sheet */
+/* Data sheet: frosted glass cards floating straight on the sky. */
 .home__sheet {
-  background: rgba(245, 243, 240, 0.94);
-  backdrop-filter: blur(24px);
-  border-radius: 30px 30px 0 0;
+  --glass: linear-gradient(145deg, rgba(255, 255, 255, 0.58), rgba(255, 255, 255, 0.34));
+  --glass-edge: rgba(255, 255, 255, 0.7);
+  --glass-shine: rgba(255, 255, 255, 0.75);
+  --glass-shadow: 0 10px 36px rgba(31, 31, 31, 0.1);
+  --glass-inner: rgba(255, 255, 255, 0.42);
+  --glass-inner-edge: rgba(255, 255, 255, 0.55);
+  --muted: rgba(31, 31, 31, 0.64);
+  --line: rgba(31, 31, 31, 0.1);
+  --track: rgba(31, 31, 31, 0.1);
+  --rain-low: rgba(59, 111, 209, 0.28);
+  color: var(--charcoal);
   padding: 18px 14px calc(28px + var(--safe-b));
   display: grid;
   gap: 14px;
-  box-shadow: 0 -10px 40px rgba(31, 31, 31, 0.08);
+}
+
+/* On night and storm skies the glass turns smoky and the text light. */
+.sky-clear-night .home__sheet,
+.sky-cloudy-night .home__sheet,
+.sky-storm .home__sheet {
+  --glass: linear-gradient(145deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.06));
+  --glass-edge: rgba(255, 255, 255, 0.2);
+  --glass-shine: rgba(255, 255, 255, 0.28);
+  --glass-shadow: 0 10px 36px rgba(0, 0, 0, 0.22);
+  --glass-inner: rgba(255, 255, 255, 0.08);
+  --glass-inner-edge: rgba(255, 255, 255, 0.12);
+  --muted: rgba(245, 243, 240, 0.7);
+  --line: rgba(245, 243, 240, 0.14);
+  --track: rgba(245, 243, 240, 0.16);
+  --rain-low: rgba(141, 180, 255, 0.3);
+  --blue: #8db4ff;
+  color: var(--paper);
+}
+
+.sky-clear-night .tile__icon,
+.sky-cloudy-night .tile__icon,
+.sky-storm .tile__icon {
+  color: #ff9b61;
 }
 
 .card {
-  background: var(--card);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(28px) saturate(170%);
+  backdrop-filter: blur(28px) saturate(170%);
+  border: 1px solid var(--glass-edge);
   border-radius: var(--radius);
   padding: 18px;
-  box-shadow: 0 1px 2px rgba(31, 31, 31, 0.04);
+  box-shadow: inset 0 1px 0 var(--glass-shine), var(--glass-shadow);
   min-width: 0;
 }
 
@@ -1074,11 +1108,12 @@ a {
   padding: 12px 0 10px;
   border-radius: 18px;
   scroll-snap-align: start;
-  background: #f7f5f2;
+  background: var(--glass-inner);
+  box-shadow: inset 0 0 0 1px var(--glass-inner-edge);
 }
 
 .hourly li.is-now {
-  background: #ffe8d9;
+  background: rgba(214, 103, 44, 0.16);
   box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 
@@ -1120,7 +1155,7 @@ a {
 .rainbars__bar {
   width: 100%;
   border-radius: 6px;
-  background: #c8d6ee;
+  background: var(--rain-low);
   transform-origin: bottom;
   animation: grow 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
@@ -1195,7 +1230,7 @@ a {
   position: relative;
   height: 6px;
   border-radius: 6px;
-  background: #efebe6;
+  background: var(--track);
 }
 
 .range__fill {
@@ -1220,7 +1255,8 @@ a {
   gap: 2px;
   padding: 14px;
   border-radius: 16px;
-  background: #f7f5f2;
+  background: var(--glass-inner);
+  box-shadow: inset 0 0 0 1px var(--glass-inner-edge);
 }
 
 .tile__info {
@@ -1240,7 +1276,7 @@ a {
 
 .tile__info:hover {
   background: rgba(127, 127, 127, 0.14);
-  color: var(--ink);
+  color: inherit;
 }
 
 /* Info sheets (AQI, feels like, humidity, wind, UV, daylight) */
@@ -1533,6 +1569,9 @@ a {
   border-radius: 28px 28px 0 0;
   background: var(--paper);
   color: var(--charcoal);
+  --muted: #6b6560;
+  --line: rgba(31, 31, 31, 0.1);
+  --blue: #3b6fd1;
   box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.2);
   animation: sheetup 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
   overflow-y: auto;

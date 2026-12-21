@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Place, Prefs, Units, Weather } from "@/lib/types";
 import { evaluate, DEFAULT_PREFS } from "@/lib/engine";
 import { defaultUnits, uses12h } from "@/lib/regions";
-import { skyKind } from "@/lib/conditions";
+import { isDarkSky, skyKind } from "@/lib/conditions";
 import { fmtTime, nowStamp, stampToLocal } from "@/lib/format";
 import { store } from "@/lib/storage";
 import { isStandalone, track } from "@/lib/analytics";
@@ -217,9 +217,9 @@ function Main({ boot }: { boot: Boot }) {
               </div>
             )}
             <RainTimeline w={weather} h12={h12} />
-            <Hourly w={weather} units={units} h12={h12} />
+            <Hourly w={weather} units={units} h12={h12} dark={isDarkSky(sky)} />
             <Tiles w={weather} units={units} h12={h12} />
-            <Daily w={weather} units={units} />
+            <Daily w={weather} units={units} dark={isDarkSky(sky)} />
             <footer className="credits">
               <span>Updated {updated}</span>
               <span>

@@ -88,3 +88,8 @@ export function isWet(code: number): boolean {
   const k = iconKind(code);
   return k === "rain" || k === "drizzle" || k === "storm" || k === "snow";
 }
+
+/** Night and storm skies are dark: text and icons on them switch to light. */
+export function isDarkSky(kind: SkyKind): boolean {
+  return kind === "clear-night" || kind === "cloudy-night" || kind === "storm";
+}

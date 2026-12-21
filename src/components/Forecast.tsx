@@ -11,7 +11,7 @@ function upcoming(w: Weather, n: number) {
   return w.hourly.filter((h) => localStamp(h.time) >= nowHour).slice(0, n);
 }
 
-export function Hourly({ w, units, h12 }: { w: Weather; units: Units; h12: boolean }) {
+export function Hourly({ w, units, h12, dark = false }: { w: Weather; units: Units; h12: boolean; dark?: boolean }) {
   const hours = upcoming(w, 24);
   return (
     <section className="card" aria-labelledby="hourly-h">
@@ -22,7 +22,7 @@ export function Hourly({ w, units, h12 }: { w: Weather; units: Units; h12: boole
         {hours.map((h, i) => (
           <li key={h.time} className={i === 0 ? "is-now" : ""}>
             <span className="hourly__time">{i === 0 ? "Now" : fmtTime(h.time, h12, true)}</span>
-            <WeatherIcon code={i === 0 ? w.current.code : h.code} isDay={i === 0 ? w.current.isDay : h.isDay} size={40} />
+            <WeatherIcon code={i === 0 ? w.current.code : h.code} isDay={i === 0 ? w.current.isDay : h.isDay} size={40} onDark={dark} />
             <span className="hourly__temp">{fmtTemp(i === 0 ? w.current.temp : h.temp, units)}</span>
             <span className="hourly__pop">{h.pop >= 20 ? `${h.pop}%` : "\u00a0"}</span>
           </li>
@@ -68,7 +68,7 @@ export function RainTimeline({ w, h12 }: { w: Weather; h12: boolean }) {
   );
 }
 
-export function Daily({ w, units }: { w: Weather; units: Units }) {
+export function Daily({ w, units, dark = false }: { w: Weather; units: Units; dark?: boolean }) {
   const today = stampToLocal(nowStamp(w.utcOffsetSeconds)).slice(0, 10);
   const lo = Math.min(...w.daily.map((d) => d.min));
   const hi = Math.max(...w.daily.map((d) => d.max));
@@ -83,7 +83,7 @@ export function Daily({ w, units }: { w: Weather; units: Units }) {
           <li key={d.date}>
             <span className="daily__day">{fmtDay(d.date, today)}</span>
             <span className="daily__icon">
-              <WeatherIcon code={d.code} size={34} />
+              <WeatherIcon code={d.code} size={34} onDark={dark} />
               <span className="daily__pop">{d.pop >= 20 ? `${d.pop}%` : ""}</span>
             </span>
             <span className="daily__lo" aria-label={`Low ${fmtTemp(d.min, units)}`}>

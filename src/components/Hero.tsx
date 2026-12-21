@@ -1,7 +1,7 @@
 "use client";
 import type { Place, Recommendation, Units, Weather } from "@/lib/types";
 import type { EngineResult } from "@/lib/engine";
-import { conditionLabel, iconKind, skyKind } from "@/lib/conditions";
+import { conditionLabel, iconKind, isDarkSky, skyKind } from "@/lib/conditions";
 import { fmtTemp, minutesOf, nowStamp, stampToLocal } from "@/lib/format";
 import { WeatherIcon } from "./WeatherIcon";
 
@@ -164,7 +164,7 @@ export function Hero({
           isDay={c.isDay}
           size={92}
           className="now__icon float"
-          onDark={["clear-night", "cloudy-night", "storm"].includes(sky)}
+          onDark={isDarkSky(sky)}
         />
         <div className="now__temp" aria-label={`${fmtTemp(c.temp, units, true)}, ${label}`}>
           {fmtTemp(c.temp, units)}
