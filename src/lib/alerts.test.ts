@@ -1,0 +1,126 @@
+import { describe, expect, it } from "vitest";
+import { buildAlert, tripsDue, type AlertRecord } from "./alerts";
+import type { Hour, Weather } from "./types";
+
+// Monday 21 Dec 2026. The place is at UTC+0 unless a test says otherwise.
+const DAY = "2026-12-21";
+const at = (hm: string, d = DAY) => Date.parse(`${d}T${hm}:00Z`);
+
+function weather(over: (time: string) => Partial<Hour> = () => ({}), utcOffsetSeconds = 0): Weather {
+  const hourly: Hour[] = [];
+  for (const d of [DAY, "2026-12-22"]) {
+    for (let h = 0; h < 24; h++) {
+      const time = `${d}T${String(h).padStart(2, "0")}:00`;
+      hourly.push({ time, temp: 15, feels: 15, pop: 0, precip: 0, code: 1, gust: 10, uv: 1, visibility: 10000, isDay: h > 7 && h < 17, aqi: 30, ...over(time) });
+    }
+  }
+  return {
+    timezone: "UTC",
+    utcOffsetSeconds,
+    current: { time: `${DAY}T06:00`, temp: 15, feels: 15, humidity: 60, code: 1, wind: 5, gust: 10, isDay: false, aqi: 30, uv: 0 },
+    hourly,
+    daily: [],
+    aqiAvailable: true,
+    fetchedAt: 0,
+  };
+}
+
+function record(over: Partial<AlertRecord> = {}): AlertRecord {
+  return {
+    id: "abc",
+    sub: { endpoint: "https://push.example/abc", keys: { p256dh: "p", auth: "a" } },
+    place: { lat: 51.51, lon: -0.13, countryCode: "GB" },
+    prefs: { name: "Maya", modes: ["transit"], leave: "08:00", ret: "18:00", days: [1, 2, 3, 4, 5] },
+    units: { temp: "c", wind: "mph" },
+    h12: true,
+    lead: 30,
+    trips: { leave: true, ret: true },
+    useName: true,
+    offset: 0,
+    sent: {},
+    createdAt: 0,
+    ...over,
+  };
+}
+
+const rainAt18 = (t: string) => (t === `${DAY}T18:00` ? { pop: 80, precip: 2, code: 63 } : {});
+
+describe("tripsDue", () => {
+  it("is due from the lead time until the catch-up window closes", () => {
+    const r = record();
+    expect(tripsDue(r, at("07:29"), 0)).toEqual([]);
+    expect(tripsDue(r, at("07:30"), 0)).toEqual([{ trip: "leave", date: DAY }]);
+    expect(tripsDue(r, at("07:44"), 0)).toEqual([{ trip: "leave", date: DAY }]);
+    expect(tripsDue(r, at("07:46"), 0)).toEqual([]);
+  });
+
+  it("covers the return trip and respects the lead time", () => {
+    expect(tripsDue(record({ lead: 60 }), at("17:00"), 0)).toEqual([{ trip: "ret", date: DAY }]);
+    expect(tripsDue(record({ lead: 15 }), at("17:45"), 0)).toEqual([{ trip: "ret", date: DAY }]);
+  });
+
+  it("never fires once the trip time has passed, however long the catch-up", () => {
+    expect(tripsDue(record({ lead: 15 }), at("08:00"), 0)).toEqual([]);
+  });
+
+  it("only fires once per trip per day", () => {
+    expect(tripsDue(record({ sent: { leave: DAY } }), at("07:35"), 0)).toEqual([]);
+    expect(tripsDue(record({ sent: { leave: "2026-12-18" } }), at("07:35"), 0)).toHaveLength(1);
+  });
+
+  it("skips days the user did not choose and trips switched off", () => {
+    expect(tripsDue(record({ prefs: { ...record().prefs, days: [2, 3] } }), at("07:35"), 0)).toEqual([]);
+    expect(tripsDue(record({ trips: { leave: false, ret: true } }), at("07:35"), 0)).toEqual([]);
+  });
+
+  it("uses the place's local time, not the server's", () => {
+    // 02:35 UTC is 07:35 at UTC+5 (an Indian-style +5:30 would be 08:05, past the window).
+    expect(tripsDue(record(), at("02:35"), 5 * 3600)).toEqual([{ trip: "leave", date: DAY }]);
+    expect(tripsDue(record(), at("07:35"), 5 * 3600)).toEqual([]);
+  });
+
+  it("widens the window with slack for the pre-filter", () => {
+    expect(tripsDue(record(), at("07:00"), 0)).toEqual([]);
+    expect(tripsDue(record(), at("07:00"), 0, 60)).toHaveLength(1);
+  });
+});
+
+describe("buildAlert", () => {
+  it("stays silent when the trip looks fine", () => {
+    expect(buildAlert(weather(), record(), "ret", DAY, at("17:35"))).toBeNull();
+  });
+
+  it("speaks up when the trip home has rain, in the app's own words", () => {
+    const m = buildAlert(weather(rainAt18), record(), "ret", DAY, at("17:35"))!;
+    expect(m.title).toMatch(/^Maya, /);
+    expect(m.title.toLowerCase()).toContain("umbrella");
+    expect(m.body).toContain("80%");
+    expect(m.tag).toBe(`ret-${DAY}`);
+    expect(m.url).toBe("/?alert=ret");
+  });
+
+  it("is neutral when the name is off or missing", () => {
+    const off = buildAlert(weather(rainAt18), record({ useName: false }), "ret", DAY, at("17:35"))!;
+    expect(off.title).not.toContain("Maya");
+    expect(off.title.charAt(0)).toBe(off.title.charAt(0).toUpperCase());
+    const none = buildAlert(weather(rainAt18), record({ prefs: { ...record().prefs, name: "  " } }), "ret", DAY, at("17:35"))!;
+    expect(none.title).not.toMatch(/^,/);
+  });
+
+  it("falls back to a plain trip message outside the launch countries", () => {
+    const m = buildAlert(weather((t) => (t === `${DAY}T08:00` ? { pop: 70, code: 63 } : {})), record({ place: { lat: 48.85, lon: 2.35, countryCode: "FR" } }), "leave", DAY, at("07:35"))!;
+    expect(m.title).toBe("Maya, rain likely when you leave");
+    expect(m.body).toContain("Rain 70%");
+  });
+
+  it("alerts on cold and on gusts, not only rain", () => {
+    const cold = buildAlert(weather((t) => (t === `${DAY}T08:00` ? { temp: 3, feels: 1 } : {})), record(), "leave", DAY, at("07:35"));
+    expect(cold).not.toBeNull();
+    const gusty = buildAlert(weather((t) => (t === `${DAY}T08:00` ? { gust: 65 } : {})), record(), "leave", DAY, at("07:35"));
+    expect(gusty).not.toBeNull();
+  });
+
+  it("returns null when the forecast has no hour for the trip", () => {
+    expect(buildAlert({ ...weather(), hourly: [] }, record(), "leave", DAY, at("07:35"))).toBeNull();
+  });
+});

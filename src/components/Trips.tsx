@@ -5,6 +5,7 @@ import type { EngineResult } from "@/lib/engine";
 import { dayOfWeek, fmtTemp, fmtTime, fmtWind, localStamp, minutesOf, nowStamp, stampToLocal } from "@/lib/format";
 import { LAUNCH_COUNTRIES } from "@/lib/regions";
 import { thresholdsFor } from "@/lib/regions";
+import { verdict } from "@/lib/verdict";
 import { WeatherIcon } from "./WeatherIcon";
 import { Sheet } from "./Sheet";
 import { track } from "@/lib/analytics";
@@ -23,18 +24,6 @@ function daysLabel(days: number[]): string {
 function modesLabel(modes: Mode[]): string {
   const s = modes.map((m) => MODE_LABEL[m]).join(", ");
   return s.charAt(0).toUpperCase() + s.slice(1);
-}
-
-type Verdict = { text: string; tone: "ok" | "rain" | "cold" | "hot" | "wind" };
-
-/** A one-word read of a trip hour, using the same local thresholds as the advice. */
-function verdict(h: Hour, country: string): Verdict {
-  const t = thresholdsFor(country);
-  if (h.pop >= 40) return { text: h.code >= 71 && h.code <= 77 ? "Snow likely" : "Rain likely", tone: "rain" };
-  if (h.gust >= 50) return { text: "Gusty", tone: "wind" };
-  if (t && h.feels <= t.carryJacket) return { text: "Cold", tone: "cold" };
-  if (t && h.feels >= t.hotRide) return { text: "Hot", tone: "hot" };
-  return { text: "Looks fine", tone: "ok" };
 }
 
 function Trip({ label, at, hour, units, h12, country, dark }: { label: string; at: string; hour: Hour; units: Units; h12: boolean; country: string; dark: boolean }) {

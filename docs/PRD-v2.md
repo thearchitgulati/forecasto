@@ -102,7 +102,7 @@ Not stored: email, account, device details, location history, or anything from o
 2. **Subscribe and update endpoints**: validate input, allow only known push-service hosts, rate limit, store the record. No accounts: the subscription endpoint is the record's key.
 3. **Scheduler**: runs every 5 minutes, finds users whose trip falls in the next lead-time window, fetches the forecast (cached per rounded place, so many users in one city cost one request), runs the engine, and sends if needed.
 4. **Shared rules engine**: the engine is already plain TypeScript; the server reuses it so app and alerts never disagree.
-5. **Storage**: a small Redis database. Decided: Upstash, free tier (500,000 commands a month, 256 MB, per Upstash's pricing page). Users are grouped by time slot so each check reads a short list, not every user; to be confirmed in the spike with a real command count.
+5. **Storage**: a small Redis database. Decided: Upstash, free tier (500,000 commands a month, 256 MB, per Upstash's pricing page). Built as one index set plus one record per device: a scheduler run costs 3 commands (kill-switch flag, index, one batched read of all records) however many users there are, plus 2 per alert sent. At 5-minute runs that is about 26,000 commands a month before any alerts, against the 500,000 free allowance. Revisit past a few thousand users, when the batched read gets large.
 6. **Analytics**: new allow-listed events (below).
 
 ### Constraints to check before committing
@@ -129,7 +129,7 @@ Not stored: email, account, device details, location history, or anything from o
 | Scheduler cost or plan limits | Cache forecasts per rounded place; start with a free scheduler; revisit if usage grows |
 
 ## Rollout safeguards (proposed, because alerts go to everyone at once)
-- **Kill switch:** a server setting that stops all sending instantly, without a new deploy.
+- **Kill switch:** a flag kept in Redis and set by calling the scheduler with `?pause=1` (and `?pause=0` to resume), so it takes effect on the next run with no deploy. (A plain environment variable would need a redeploy.)
 - **Send cap:** a hard limit on alerts per user per day (two) and per run, so a bug cannot flood anyone.
 - **Natural ramp:** the opt-in card only appears after a user's first real warning, so the audience grows gradually even with a full launch.
 - **Own-device soak:** before release, the team's own phones run on real alerts for several days.

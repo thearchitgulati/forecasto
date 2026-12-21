@@ -6,6 +6,8 @@ import { Sheet } from "./Sheet";
 import { ModePicker, TimesPicker } from "./PrefControls";
 import { PrivacyNote } from "./PrivacyNote";
 import { detectPlatform, InstallInstructions, type BIPEvent } from "./Install";
+import type { AlertsApi } from "./useAlerts";
+import { LEADS } from "@/lib/alerts";
 
 function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) {
   return (
@@ -19,11 +21,88 @@ function Seg<T extends string>({ value, options, onChange, label }: { value: T; 
   );
 }
 
+function AlertsSection({ al, prefs }: { al: AlertsApi; prefs: Prefs }) {
+  const { alerts, avail } = al;
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const onOff = (v: boolean): "on" | "off" => (v ? "on" : "off");
+  return (
+    <section>
+      <h3>Alerts</h3>
+      {!alerts.on ? (
+        <>
+          <div className="row">
+            <span>A heads-up before you leave, only when the weather changes your plan</span>
+            {avail === "ready" && (
+              <button
+                className="btn btn--primary btn--sm"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  setMsg("");
+                  const r = await al.enable();
+                  setBusy(false);
+                  if (r === "denied") setMsg("Notifications are blocked. Allow them for Forecasto in your browser settings, then try again.");
+                  else if (r !== "on") setMsg("Couldn’t turn on alerts just now. Please try again in a moment.");
+                }}
+              >
+                {busy ? "Turning on…" : "Turn on"}
+              </button>
+            )}
+          </div>
+          {avail === "denied" && <p className="muted small">Notifications are blocked. Allow them for Forecasto in your browser settings to turn alerts on.</p>}
+          {avail === "needs-install" && <p className="muted small">On iPhone, add Forecasto to your home screen first (Share, then Add to Home Screen), then open it from there.</p>}
+          {avail === "unsupported" && <p className="muted small">This browser can’t show alerts.</p>}
+          {msg && (
+            <p className="muted small" role="alert">
+              {msg}
+            </p>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="row">
+            <span>Before you leave ({prefs.leave})</span>
+            <Seg label="Alert before you leave" value={onOff(alerts.trips.leave)} options={[["on", "On"], ["off", "Off"]]} onChange={(v) => al.change({ trips: { ...alerts.trips, leave: v === "on" } })} />
+          </div>
+          <div className="row">
+            <span>Before you head home ({prefs.ret})</span>
+            <Seg label="Alert before you head home" value={onOff(alerts.trips.ret)} options={[["on", "On"], ["off", "Off"]]} onChange={(v) => al.change({ trips: { ...alerts.trips, ret: v === "on" } })} />
+          </div>
+          <div className="row">
+            <span>How early</span>
+            <Seg
+              label="How early to alert"
+              value={String(alerts.lead)}
+              options={LEADS.map((l) => [String(l), `${l} min`] as [string, string])}
+              onChange={(v) => al.change({ lead: Number(v) as (typeof LEADS)[number] })}
+            />
+          </div>
+          {prefs.name.trim() && (
+            <div className="row">
+              <span>Use my name in alerts</span>
+              <Seg label="Use my name in alerts" value={onOff(alerts.useName)} options={[["on", "On"], ["off", "Off"]]} onChange={(v) => al.change({ useName: v === "on" })} />
+            </div>
+          )}
+          <p className="muted small">We keep your rounded city, schedule and settings on our server to send these. Never your movements.</p>
+          <div className="row">
+            <span>Turn off and delete my alert data</span>
+            <button className="btn btn--ghost btn--sm" disabled={busy} onClick={async () => { setBusy(true); await al.disable(); setBusy(false); }}>
+              {busy ? "Deleting…" : "Turn off"}
+            </button>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 export function Settings({
   place,
   prefs,
   units,
   installEvt,
+  al,
   onClose,
   onPrefs,
   onUnits,
@@ -34,6 +113,7 @@ export function Settings({
   prefs: Prefs;
   units: Units;
   installEvt: BIPEvent | null;
+  al: AlertsApi;
   onClose: () => void;
   onPrefs: (p: Prefs) => void;
   onUnits: (u: Units) => void;
@@ -95,6 +175,8 @@ export function Settings({
             <TimesPicker prefs={prefs} onChange={onPrefs} showDays />
           </div>
         </section>
+
+        {al.enabled && <AlertsSection al={al} prefs={prefs} />}
 
         <section>
           <h3>App</h3>

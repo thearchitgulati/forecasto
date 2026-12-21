@@ -5,6 +5,7 @@
 
 import type { Place, Prefs, Units, Weather } from "./types";
 import { DEFAULT_PREFS } from "./engine";
+import type { Lead } from "./alerts";
 
 const K = {
   prefs: "fc.prefs",
@@ -15,7 +16,18 @@ const K = {
   installSnooze: "fc.installSnooze",
   anon: "fc.anon",
   lastOpen: "fc.lastOpen",
+  alerts: "fc.alerts",
 };
+
+export type AlertPrefs = {
+  on: boolean;
+  lead: Lead;
+  trips: { leave: boolean; ret: boolean };
+  useName: boolean;
+  snoozedUntil: number; // the opt-in card stays away until then
+};
+
+export const DEFAULT_ALERTS: AlertPrefs = { on: false, lead: 30, trips: { leave: true, ret: true }, useName: true, snoozedUntil: 0 };
 
 const YEAR = 365 * 24 * 3600;
 
@@ -69,6 +81,9 @@ export const store = {
 
   installSnoozedUntil: () => read<number>(K.installSnooze) ?? 0,
   snoozeInstall: (days = 7) => write(K.installSnooze, Date.now() + days * 86400_000),
+
+  getAlerts: (): AlertPrefs => ({ ...DEFAULT_ALERTS, ...(read<Partial<AlertPrefs>>(K.alerts) ?? {}) }),
+  setAlerts: (a: AlertPrefs) => write(K.alerts, a),
 
   anonId: (): string => {
     let id = read<string>(K.anon);

@@ -18,9 +18,16 @@ const EVENTS = new Set([
   "units_changed",
   "refresh_tap",
   "info_open",
+  "alerts_card_shown",
+  "alerts_turn_on_tap",
+  "alerts_permission",
+  "alerts_enabled",
+  "alerts_disabled",
+  "alert_opened",
+  "alert_rated",
 ]);
 
-const ALLOWED_PROPS = new Set(["mode", "region", "visit", "method", "step", "result", "count", "ids", "platform", "units", "metric"]);
+const ALLOWED_PROPS = new Set(["mode", "region", "visit", "method", "step", "result", "count", "ids", "platform", "units", "metric", "trip", "lead"]);
 
 export async function POST(req: Request) {
   if (rateLimited(req, 120)) return new Response(null, { status: 429 });

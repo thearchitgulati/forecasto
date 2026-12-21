@@ -35,3 +35,29 @@ No API keys are needed: weather, air quality and city search come from Open-Mete
 - The first screen is rendered in the browser from localStorage; server rendering from the `place` cookie is not done yet.
 - Install prompts per platform need checking on real devices (iPhone, Android, macOS Safari, Windows).
 - Open-Meteo's free tier is for non-commercial use.
+
+## Alerts (v2, in progress on the `v2-alerts` branch)
+
+Alerts message people shortly before their usual leave and return times, only when the weather changes their plan. See `docs/PRD-v2.md`.
+
+How it fits together:
+- `src/lib/alerts.ts`: pure logic. When is an alert due, and what does it say. Reuses the engine and the trip verdict, so alerts match the app.
+- `src/lib/server/store.ts`: records in Upstash Redis over REST (in memory in development; alerts switch off in production without Upstash).
+- `src/lib/server/push.ts`: Web Push with VAPID.
+- `src/app/api/push/`: `key`, `subscribe`, `unsubscribe`, and `run` (the scheduler, called every 5 minutes by an outside timer with a secret; `?pause=1` and `?pause=0` are the kill switch).
+- `public/sw.js`: shows the notification and handles taps and the Useful / Not useful buttons.
+- `src/components/useAlerts.ts`, `AlertsCard.tsx`, and the Alerts section of `Settings.tsx`: the app side.
+
+Server settings (never `NEXT_PUBLIC_`, never committed; locally in `.env.local`):
+
+| Name | What it is |
+|---|---|
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | The Upstash database |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Generate with `npx web-push generate-vapid-keys` |
+| `CRON_SECRET` | A long random string the timer sends as `Authorization: Bearer <secret>` |
+| `VAPID_SUBJECT` (optional) | A URL, not an email; defaults to the site |
+| `ALERTS_PAUSED=1` (optional) | Also stops sending, but needs a redeploy; prefer `?pause=1` |
+
+With any of the first three groups missing, the app shows no alert UI at all.
+
+Try it locally: run the app, then call `/api/push/run?now=2026-12-23T07:35:00Z` with the secret to simulate a time (development only).

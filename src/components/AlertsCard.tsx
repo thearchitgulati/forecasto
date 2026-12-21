@@ -1,0 +1,92 @@
+"use client";
+import { useEffect, useState } from "react";
+import type { Prefs } from "@/lib/types";
+import { fmtTime } from "@/lib/format";
+import { track } from "@/lib/analytics";
+import type { AlertsApi } from "./useAlerts";
+
+/** The opt-in card, shown under a real warning. On iPhone in Safari it explains the home-screen step first. */
+export function AlertsCard({ al, prefs, h12 }: { al: AlertsApi; prefs: Prefs; h12: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const needsInstall = al.avail === "needs-install";
+
+  useEffect(() => {
+    track("alerts_card_shown", { platform: needsInstall ? "ios-browser" : "ready" });
+  }, [needsInstall]);
+
+  async function turnOn() {
+    setBusy(true);
+    setProblem("");
+    const r = await al.enable();
+    setBusy(false);
+    if (r === "denied") setProblem("Notifications are blocked for Forecasto. You can allow them in your browser settings.");
+    else if (r !== "on") setProblem("Couldn’t turn on alerts just now. Please try again in a moment.");
+  }
+
+  return (
+    <aside className="card alerts-card" aria-labelledby="alerts-h">
+      <h2 id="alerts-h" className="alerts-card__title">
+        {needsInstall ? "Get alerts on your iPhone" : "Want a heads-up before you leave?"}
+      </h2>
+      <p className="alerts-card__text">
+        {needsInstall
+          ? "Add Forecasto to your home screen first: tap the Share button, then Add to Home Screen. Open it from there and you can turn on alerts."
+          : `We’ll message you about ${al.alerts.lead} minutes before you leave at ${fmtTime(prefs.leave, h12)}, and before you head home. Only when the weather changes your plan.`}
+      </p>
+      {problem && (
+        <p className="alerts-card__problem" role="alert">
+          {problem}
+        </p>
+      )}
+      <div className="alerts-card__actions">
+        {!needsInstall && (
+          <button className="btn btn--primary btn--sm" onClick={turnOn} disabled={busy}>
+            {busy ? "Turning on…" : "Turn on alerts"}
+          </button>
+        )}
+        <button className="btn btn--ghost btn--sm" onClick={al.snooze}>
+          Not now
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+/** Shown when the app was opened from an alert: one tap to say whether it was useful (the only way to rate on iPhone). */
+export function AlertRating() {
+  const [trip] = useState<"leave" | "ret" | null>(() => {
+    const t = new URLSearchParams(location.search).get("alert");
+    return t === "leave" || t === "ret" ? t : null;
+  });
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    if (trip) history.replaceState(null, "", location.pathname);
+  }, [trip]);
+  if (!trip) return null;
+  return (
+    <aside className="card alert-rate" aria-label="Rate this alert">
+      {done ? (
+        <p className="alert-rate__text">Thanks, that helps us get it right.</p>
+      ) : (
+        <>
+          <p className="alert-rate__text">Was that alert useful?</p>
+          <div className="alerts-card__actions">
+            {(["useful", "not_useful"] as const).map((r) => (
+              <button
+                key={r}
+                className="btn btn--ghost btn--sm"
+                onClick={() => {
+                  track("alert_rated", { result: r, trip });
+                  setDone(true);
+                }}
+              >
+                {r === "useful" ? "Useful" : "Not useful"}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </aside>
+  );
+}

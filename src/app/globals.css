@@ -1266,6 +1266,45 @@ a {
   margin-top: -4px;
 }
 
+/* Alerts: the opt-in card and the "was it useful?" row sit above the first card, full width */
+.alerts-card,
+.alert-rate {
+  display: grid;
+  gap: 8px;
+}
+
+.alerts-card__title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.alerts-card__text,
+.alert-rate__text {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.alert-rate__text {
+  color: var(--charcoal);
+  font-weight: 600;
+}
+
+.alerts-card__problem {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #b3261e;
+}
+
+.alerts-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
 /* Tiles and trips share a column on wide screens, beside the 10-day list. */
 .stack {
   display: grid;

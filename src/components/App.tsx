@@ -13,6 +13,8 @@ import { Hero } from "./Hero";
 import { Trips } from "./Trips";
 import { BrandLockup } from "./BrandMark";
 import { TimeAgo } from "./TimeAgo";
+import { AlertRating, AlertsCard } from "./AlertsCard";
+import { useAlerts } from "./useAlerts";
 import { Daily, Hourly, RainTimeline, Tiles } from "./Forecast";
 import { Settings } from "./Settings";
 import { PlaceSheet } from "./PlaceSheet";
@@ -72,6 +74,7 @@ function Main({ boot }: { boot: Boot }) {
 
   const units: Units = manualUnits ?? defaultUnits(place?.countryCode);
   const h12 = uses12h(place?.countryCode);
+  const al = useAlerts({ place, prefs, units, h12, offset: weather ? weather.utcOffsetSeconds : null });
 
   // Callers set the "loading"/"refreshing" status; load only reports the outcome.
   const load = useCallback(async (p: Place, manual = false) => {
@@ -215,6 +218,7 @@ function Main({ boot }: { boot: Boot }) {
             />
           </div>
           <main className="home__sheet">
+            <AlertRating />
             {(status === "error" || status === "offline") && (
               <div className="notice" role="alert">
                 <span>
@@ -225,6 +229,7 @@ function Main({ boot }: { boot: Boot }) {
                 </button>
               </div>
             )}
+            {al.offer && !!result?.recommendations.length && <AlertsCard al={al} prefs={prefs} h12={h12} />}
             <RainTimeline w={weather} h12={h12} />
             <Hourly w={weather} units={units} h12={h12} dark={isDarkSky(sky)} />
             <div className="stack">
@@ -266,13 +271,17 @@ function Main({ boot }: { boot: Boot }) {
           prefs={prefs}
           units={units}
           installEvt={evt}
+          al={al}
           onClose={() => setSheet("none")}
           onPrefs={setPrefs}
           onUnits={setUnits}
           onChangePlace={() => setSheet("place")}
           onReset={() => {
-            store.reset();
-            location.reload();
+            // Alerts keep a record on our server: delete it before wiping the browser.
+            (al.alerts.on ? al.disable() : Promise.resolve()).finally(() => {
+              store.reset();
+              location.reload();
+            });
           }}
         />
       )}
