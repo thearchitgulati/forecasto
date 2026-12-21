@@ -12,7 +12,7 @@ export type Hour = {
   uv: number;
   visibility: number; // m
   isDay: boolean;
-  aqi: number | null; // US AQI
+  aqi: number | null; // US EPA scale, shown as "AQI"
 };
 
 export type Day = {

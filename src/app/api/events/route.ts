@@ -16,6 +16,8 @@ const EVENTS = new Set([
   "install_dismissed",
   "app_installed",
   "units_changed",
+  "refresh_tap",
+  "aqi_info_open",
 ]);
 
 const ALLOWED_PROPS = new Set(["mode", "region", "visit", "method", "step", "result", "count", "ids", "platform", "units"]);

@@ -66,13 +66,22 @@ export function fmtDate(date: string): string {
   return `${MONTHS[m - 1]} ${d}`;
 }
 
+/** US EPA AQI bands, written as what to do rather than what it means. */
+export const AQI_BANDS = [
+  { max: 50, name: "Good", short: "Good", color: "#3DBE6B", advice: "Clean air. A good day to walk, bike or run outside." },
+  { max: 100, name: "Moderate", short: "Moderate", color: "#F2C230", advice: "Fine for most people. If you’re very sensitive to pollution, go easy outdoors." },
+  { max: 150, name: "Unhealthy for sensitive groups", short: "Unhealthy for some", color: "#F2882B", advice: "Children, older adults and people with asthma or heart conditions should limit long or hard exercise outside." },
+  { max: 200, name: "Unhealthy", short: "Unhealthy", color: "#E5484D", advice: "Everyone may feel it. Keep outdoor time short and pick the metro or car over a walk or ride." },
+  { max: 300, name: "Very unhealthy", short: "Very unhealthy", color: "#9B4DCA", advice: "Health alert for everyone. Stay indoors when you can, and wear a well-fitted mask if you go out." },
+  { max: 500, name: "Hazardous", short: "Hazardous", color: "#7E2A2A", advice: "Serious risk for everyone. Avoid going outside and keep windows closed." },
+] as const;
+
+export function aqiBand(aqi: number) {
+  return AQI_BANDS.find((b) => aqi <= b.max) ?? AQI_BANDS[AQI_BANDS.length - 1];
+}
+
 export function aqiLabel(aqi: number): string {
-  if (aqi <= 50) return "Good";
-  if (aqi <= 100) return "Moderate";
-  if (aqi <= 150) return "Unhealthy for some";
-  if (aqi <= 200) return "Unhealthy";
-  if (aqi <= 300) return "Very unhealthy";
-  return "Hazardous";
+  return aqiBand(aqi).short;
 }
 
 export function uvLabel(uv: number): string {

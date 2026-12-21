@@ -56,8 +56,8 @@ function allClear(w: Weather, result: EngineResult, units: Units): Statement {
     return {
       headline: "Hazy air today.",
       emphasis: "Hazy",
-      detail: `The air is unhealthy (US AQI ${Math.round(aqi)}). Limit time outdoors and keep car windows up. Nothing else needs a change of plans.`,
-      footer: { label: "US AQI", value: String(Math.round(aqi)) },
+      detail: `The air is unhealthy (AQI ${Math.round(aqi)}). Limit time outdoors and keep car windows up. Nothing else needs a change of plans.`,
+      footer: { label: "AQI", value: String(Math.round(aqi)) },
     };
   const [headline, emphasis] = map[kind] ?? [`No weather worries ${when}.`, "worries"];
   return {
@@ -84,7 +84,9 @@ export function Hero({
   result,
   onPlace,
   onSettings,
-  status,
+  onRefresh,
+  busy,
+  updated,
 }: {
   w: Weather;
   place: Place;
@@ -93,7 +95,9 @@ export function Hero({
   result: EngineResult | null;
   onPlace: () => void;
   onSettings: () => void;
-  status: React.ReactNode;
+  onRefresh: () => void;
+  busy: boolean;
+  updated: string;
 }) {
   const c = w.current;
   const today = w.daily[0];
@@ -129,7 +133,21 @@ export function Hero({
           </svg>
         </button>
         <div className="topbar__right">
-          {status}
+          <button
+            className={`icon-btn refresh-btn${busy ? " is-busy" : ""}`}
+            onClick={onRefresh}
+            disabled={busy}
+            aria-label={busy ? "Updating weather" : `Refresh weather. Last updated ${updated}`}
+            title={busy ? "Updating…" : `Updated ${updated}. Tap to refresh`}
+          >
+            <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true">
+              <path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+              <path d="M20 4v4.5h-4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+          <span className="sr-only" role="status">
+            {busy ? "Updating weather" : ""}
+          </span>
           <button className="icon-btn" onClick={onSettings} aria-label="Settings">
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
               <path d="M4 7h10M18 7h2M4 17h4M12 17h8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />

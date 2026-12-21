@@ -259,8 +259,8 @@ export const SCENARIOS: Scenario[] = [
       return {
         headline: "The air is unhealthy today.",
         emphasis: "unhealthy",
-        detail: `The air is unhealthy during your commute (US AQI ${peak.aqi}). Consider the ${altMode(c)} or wear a mask.`,
-        footer: { label: "US AQI", value: String(peak.aqi) },
+        detail: `The air is unhealthy during your commute (AQI ${peak.aqi}). Consider the ${altMode(c)} or wear a mask.`,
+        footer: { label: "AQI", value: String(peak.aqi) },
       };
     },
   },

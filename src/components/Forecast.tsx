@@ -1,7 +1,10 @@
 "use client";
 import type { Units, Weather } from "@/lib/types";
 import { aqiLabel, fmtDay, fmtTemp, fmtTime, fmtWind, localStamp, nowStamp, stampToLocal, toTemp, uvLabel } from "@/lib/format";
+import { useState } from "react";
 import { WeatherIcon } from "./WeatherIcon";
+import { AqiSheet } from "./AqiSheet";
+import { track } from "@/lib/analytics";
 
 function upcoming(w: Weather, n: number) {
   const nowHour = Math.floor(nowStamp(w.utcOffsetSeconds) / 60) * 60;
@@ -99,9 +102,18 @@ export function Daily({ w, units }: { w: Weather; units: Units }) {
   );
 }
 
-function Tile({ label, value, sub, icon }: { label: string; value: string; sub?: string; icon: string }) {
+function Tile({ label, value, sub, icon, onInfo, infoLabel }: { label: string; value: string; sub?: string; icon: string; onInfo?: () => void; infoLabel?: string }) {
   return (
     <div className="tile">
+      {onInfo && (
+        <button className="tile__info" onClick={onInfo} aria-label={infoLabel}>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="1.7" />
+            <path d="M12 11v5.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            <circle cx="12" cy="7.6" r="1.2" fill="currentColor" />
+          </svg>
+        </button>
+      )}
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" className="tile__icon">
         <path d={icon} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
@@ -116,6 +128,7 @@ export function Tiles({ w, units, h12 }: { w: Weather; units: Units; h12: boolea
   const c = w.current;
   const today = w.daily[0];
   const uv = c.uv ?? today?.uvMax ?? 0;
+  const [aqiOpen, setAqiOpen] = useState(false);
   return (
     <section className="card" aria-labelledby="tiles-h">
       <h2 id="tiles-h" className="card__title">
@@ -129,8 +142,13 @@ export function Tiles({ w, units, h12 }: { w: Weather; units: Units; h12: boolea
         <Tile
           label="Air quality"
           value={c.aqi !== null ? String(Math.round(c.aqi)) : "—"}
-          sub={c.aqi !== null ? `US AQI · ${aqiLabel(c.aqi)}` : "Not available"}
+          sub={c.aqi !== null ? `AQI · ${aqiLabel(c.aqi)}` : "Not available"}
           icon="M4 10h10a3 3 0 1 0-3-3M4 14h14a3 3 0 1 1-3 3M4 18h6"
+          onInfo={() => {
+            track("aqi_info_open");
+            setAqiOpen(true);
+          }}
+          infoLabel="What the air quality index means"
         />
         {today && (
           <Tile
@@ -141,6 +159,7 @@ export function Tiles({ w, units, h12 }: { w: Weather; units: Units; h12: boolea
           />
         )}
       </div>
+      {aqiOpen && <AqiSheet aqi={c.aqi} onClose={() => setAqiOpen(false)} />}
       <p className="sr-only">Temperatures shown as {toTemp(0, units) === 32 ? "Fahrenheit" : "Celsius"}.</p>
     </section>
   );

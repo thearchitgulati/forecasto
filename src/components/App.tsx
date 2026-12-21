@@ -182,12 +182,6 @@ function Main({ boot }: { boot: Boot }) {
   const sky = weather ? skyKind(weather.current.code, weather.current.isDay, weather.current.feels, weather.current.aqi) : "clear-day";
   const updated = weather ? fmtTime(stampToLocal(nowStamp(weather.utcOffsetSeconds, weather.fetchedAt)), h12) : "";
 
-  const statusChip =
-    status === "loading" || status === "refreshing" ? (
-      <span className="status" role="status">
-        <span className="spinner spinner--sm" aria-hidden="true" /> Updating
-      </span>
-    ) : null;
 
   return (
     <div className={`home sky-${sky}`}>
@@ -203,7 +197,12 @@ function Main({ boot }: { boot: Boot }) {
               result={result}
               onPlace={() => setSheet("place")}
               onSettings={() => setSheet("settings")}
-              status={statusChip}
+              onRefresh={() => {
+                track("refresh_tap");
+                refresh(place, true);
+              }}
+              busy={status === "loading" || status === "refreshing"}
+              updated={updated}
             />
           </div>
           <main className="home__sheet">
