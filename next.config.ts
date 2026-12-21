@@ -18,6 +18,8 @@ const csp = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  // Baked into both the page and /api/version, so an open app can tell it is out of date.
+  env: { BUILD_ID: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) || "dev" },
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
