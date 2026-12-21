@@ -2,7 +2,8 @@
 import type { Place, Recommendation, Units, Weather } from "@/lib/types";
 import type { EngineResult } from "@/lib/engine";
 import { conditionLabel, iconKind, isDarkSky, skyKind } from "@/lib/conditions";
-import { fmtTemp, minutesOf, nowStamp, stampToLocal } from "@/lib/format";
+import { fmtTemp, fmtTime, minutesOf, nowStamp, stampToLocal } from "@/lib/format";
+import { uses12h } from "@/lib/regions";
 import { WeatherIcon } from "./WeatherIcon";
 
 type Statement = { headline: string; emphasis: string; detail: string; footer: { label: string; value: string } };
@@ -176,6 +177,11 @@ export function Hero({
               L {fmtTemp(today.min, units)} &nbsp; H {fmtTemp(today.max, units)}
             </span>
           )}
+          {/* The place's own clock: re-rendered each minute by App's tick. */}
+          <span className="now__local">
+            <span className="now__local-dot" aria-hidden="true" />
+            Local time {fmtTime(nowStamp(w.utcOffsetSeconds) % 1440, uses12h(place.countryCode))}
+          </span>
         </div>
       </div>
 

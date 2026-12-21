@@ -1,7 +1,7 @@
 "use client";
 import type { Units, Weather } from "@/lib/types";
 import { aqiLabel, fmtDay, fmtTemp, fmtTime, fmtWind, localStamp, nowStamp, stampToLocal, toTemp, uvLabel } from "@/lib/format";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { WeatherIcon } from "./WeatherIcon";
 import { DetailSheet, type Detail } from "./DetailSheets";
 import { track } from "@/lib/analytics";
@@ -11,22 +11,137 @@ function upcoming(w: Weather, n: number) {
   return w.hourly.filter((h) => localStamp(h.time) >= nowHour).slice(0, n);
 }
 
-export function Hourly({ w, units, h12, dark = false }: { w: Weather; units: Units; h12: boolean; dark?: boolean }) {
+type Slot =
+  | { kind: "hour"; key: string; time: string; code: number; isDay: boolean; temp: number; pop: number; now: boolean; newDay: string | null }
+  | { kind: "sun"; key: string; time: string; rise: boolean };
+
+/** The next 24 hours, with sunrise and sunset slotted in where they happen. */
+function slots(w: Weather): Slot[] {
   const hours = upcoming(w, 24);
+  if (!hours.length) return [];
+  const first = localStamp(hours[0].time);
+  const last = localStamp(hours[hours.length - 1].time) + 60;
+  const nowS = nowStamp(w.utcOffsetSeconds);
+  const events = w.daily
+    .slice(0, 2)
+    .flatMap((d) => [
+      { time: d.sunrise, rise: true },
+      { time: d.sunset, rise: false },
+    ])
+    .filter((e) => {
+      const t = localStamp(e.time);
+      return t > Math.max(first, nowS) && t < last;
+    });
+  const out: Slot[] = [];
+  hours.forEach((h, i) => {
+    const t = localStamp(h.time);
+    const date = h.time.slice(0, 10);
+    const newDay = i > 0 && h.time.slice(11, 13) === "00" ? fmtDay(date, "") : null;
+    out.push(
+      i === 0
+        ? { kind: "hour", key: h.time, time: h.time, code: w.current.code, isDay: w.current.isDay, temp: w.current.temp, pop: h.pop, now: true, newDay: null }
+        : { kind: "hour", key: h.time, time: h.time, code: h.code, isDay: h.isDay, temp: h.temp, pop: h.pop, now: false, newDay },
+    );
+    for (const e of events) {
+      const et = localStamp(e.time);
+      if (et >= t && et < t + 60) out.push({ kind: "sun", key: `sun-${e.time}`, time: e.time, rise: e.rise });
+    }
+  });
+  return out;
+}
+
+function SunEventIcon({ rise }: { rise: boolean }) {
+  return (
+    <svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true" className="hourly__sun">
+      <defs>
+        <linearGradient id={rise ? "sunrise-g" : "sunset-g"} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#FFB36B" />
+          <stop offset="100%" stopColor="#F2662B" />
+        </linearGradient>
+      </defs>
+      <path d="M9 27a11 11 0 0 1 22 0z" fill={`url(#${rise ? "sunrise-g" : "sunset-g"})`} />
+      <path d="M5 28.5h30" stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity="0.7" />
+      <path
+        d={rise ? "M20 13V5m-3.5 3.5L20 5l3.5 3.5" : "M20 5v8m-3.5-3.5L20 13l3.5-3.5"}
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+        opacity="0.7"
+      />
+    </svg>
+  );
+}
+
+export function Hourly({ w, units, h12, dark = false }: { w: Weather; units: Units; h12: boolean; dark?: boolean }) {
+  const items = slots(w);
+  const list = useRef<HTMLOListElement>(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
+
+  useEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    const update = () =>
+      setEdges({ left: el.scrollLeft > 4, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 });
+    // Watch the items too: their width settles after fonts load, which doesn't resize the list.
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    for (const child of Array.from(el.children)) ro.observe(child);
+    el.addEventListener("scroll", update, { passive: true });
+    return () => {
+      ro.disconnect();
+      el.removeEventListener("scroll", update);
+    };
+  }, [w]);
+
+  const page = (dir: 1 | -1) => {
+    const el = list.current;
+    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: "smooth" });
+  };
+
   return (
     <section className="card" aria-labelledby="hourly-h">
-      <h2 id="hourly-h" className="card__title">
-        Next 24 hours
-      </h2>
-      <ol className="hourly" tabIndex={0} aria-label="Hourly forecast, scrolls sideways">
-        {hours.map((h, i) => (
-          <li key={h.time} className={i === 0 ? "is-now" : ""}>
-            <span className="hourly__time">{i === 0 ? "Now" : fmtTime(h.time, h12, true)}</span>
-            <WeatherIcon code={i === 0 ? w.current.code : h.code} isDay={i === 0 ? w.current.isDay : h.isDay} size={40} onDark={dark} />
-            <span className="hourly__temp">{fmtTemp(i === 0 ? w.current.temp : h.temp, units)}</span>
-            <span className="hourly__pop">{h.pop >= 20 ? `${h.pop}%` : "\u00a0"}</span>
-          </li>
-        ))}
+      <div className="card__head">
+        <h2 id="hourly-h" className="card__title">
+          Next 24 hours
+        </h2>
+        <div className="scroller-nav">
+          <button className="scroller-nav__btn" onClick={() => page(-1)} disabled={!edges.left} aria-label="Earlier hours">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path d="m14.5 6-6 6 6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+          <button className="scroller-nav__btn" onClick={() => page(1)} disabled={!edges.right} aria-label="Later hours">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path d="m9.5 6 6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <ol
+        ref={list}
+        className={`hourly${edges.left ? " fade-l" : ""}${edges.right ? " fade-r" : ""}`}
+        tabIndex={0}
+        aria-label="Hourly forecast, scrolls sideways"
+      >
+        {items.map((s) =>
+          s.kind === "sun" ? (
+            <li key={s.key} className="hourly__item hourly__item--sun">
+              <span className="hourly__time">{fmtTime(s.time, h12)}</span>
+              <SunEventIcon rise={s.rise} />
+              <span className="hourly__temp hourly__temp--label">{s.rise ? "Sunrise" : "Sunset"}</span>
+              <span className="hourly__pop">{"\u00a0"}</span>
+            </li>
+          ) : (
+            <li key={s.key} className={`hourly__item${s.now ? " is-now" : ""}${s.newDay ? " is-newday" : ""}`}>
+              <span className="hourly__time">{s.now ? "Now" : s.newDay ?? fmtTime(s.time, h12, true)}</span>
+              <WeatherIcon code={s.code} isDay={s.isDay} size={36} onDark={dark} />
+              <span className="hourly__temp">{fmtTemp(s.temp, units)}</span>
+              <span className="hourly__pop">{s.pop >= 20 ? `${s.pop}%` : "\u00a0"}</span>
+            </li>
+          ),
+        )}
       </ol>
     </section>
   );

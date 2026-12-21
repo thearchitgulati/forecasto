@@ -916,6 +916,27 @@ a {
   color: var(--ink);
 }
 
+.now__local {
+  flex-basis: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.now__local-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px rgba(214, 103, 44, 0.22);
+}
+
 .hero__body {
   flex: 1;
   display: flex;
@@ -1083,43 +1104,134 @@ a {
 }
 
 /* Hourly */
+.card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.card__head .card__title {
+  margin: 0;
+}
+
+.scroller-nav {
+  display: none;
+  gap: 6px;
+}
+
+/* Arrow buttons only for mouse and trackpad users; touch scrolls by swiping. */
+@media (hover: hover) and (pointer: fine) {
+  .scroller-nav {
+    display: flex;
+  }
+}
+
+.scroller-nav__btn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--glass-inner);
+  box-shadow: inset 0 0 0 1px var(--glass-inner-edge);
+  color: inherit;
+  cursor: pointer;
+  transition: opacity 0.2s, background 0.2s;
+}
+
+.scroller-nav__btn:hover:not(:disabled) {
+  background: var(--glass-edge);
+}
+
+.scroller-nav__btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
 .hourly {
+  --fade-l: 0px;
+  --fade-r: 0px;
   list-style: none;
   margin: 0 -18px;
-  padding: 0 18px 4px;
+  padding: 2px 18px 2px;
   display: flex;
-  gap: 6px;
+  gap: 2px;
   overflow-x: auto;
   scroll-snap-type: x proximity;
+  scroll-padding-inline: 18px;
   scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
+}
+
+/* Soft edges where there is more to scroll to. */
+.hourly.fade-l {
+  --fade-l: 48px;
+}
+
+.hourly.fade-r {
+  --fade-r: 48px;
 }
 
 .hourly::-webkit-scrollbar {
   display: none;
 }
 
-.hourly li {
+.hourly__item {
   flex: none;
-  width: 64px;
+  position: relative;
+  width: 62px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   padding: 12px 0 10px;
-  border-radius: 18px;
+  border-radius: 20px;
   scroll-snap-align: start;
-  background: var(--glass-inner);
-  box-shadow: inset 0 0 0 1px var(--glass-inner-edge);
 }
 
-.hourly li.is-now {
-  background: rgba(214, 103, 44, 0.16);
+.hourly__item.is-now {
+  background: var(--glass-inner);
   box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 
+.hourly__item.is-now .hourly__time {
+  color: inherit;
+  font-weight: 700;
+}
+
+/* A thin rule before midnight, and the weekday in place of "12 AM". */
+.hourly__item.is-newday::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 14px;
+  bottom: 14px;
+  width: 1px;
+  background: var(--line);
+}
+
+.hourly__item.is-newday .hourly__time {
+  color: inherit;
+  font-weight: 700;
+}
+
+.hourly__item--sun {
+  width: 74px;
+}
+
+.hourly__sun {
+  color: inherit;
+}
+
 .hourly__time {
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 500;
+  color: var(--muted);
+  white-space: nowrap;
 }
 
 .hourly__temp {
@@ -1127,12 +1239,18 @@ a {
   font-size: 1.05rem;
 }
 
+.hourly__temp--label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.3rem;
+}
+
 .hourly__pop {
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--blue);
+  margin-top: -4px;
 }
-
 
 /* Rain timeline */
 .rainbars {
