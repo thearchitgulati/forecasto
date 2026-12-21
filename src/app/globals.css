@@ -1261,6 +1261,35 @@ a {
 }
 
 /* Your trips */
+.trips__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.head-info {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin: -6px 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.head-info:hover {
+  background: rgba(127, 127, 127, 0.14);
+  color: inherit;
+}
+
+.trips__info-edit {
+  width: 100%;
+  margin-top: 18px;
+}
+
 .trips__edit {
   font-size: 0.85rem;
   font-weight: 600;
