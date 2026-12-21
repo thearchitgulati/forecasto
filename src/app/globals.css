@@ -1243,28 +1243,28 @@ a {
   color: var(--ink);
 }
 
-/* AQI sheet */
-.aqi-now {
+/* Info sheets (AQI, feels like, humidity, wind, UV, daylight) */
+.info-now {
   padding: 18px;
   border-radius: 20px;
   background: color-mix(in srgb, var(--band) 14%, #fff);
   margin-bottom: 16px;
 }
 
-.aqi-now__head {
+.info-now__head {
   display: flex;
   align-items: baseline;
   gap: 12px;
   flex-wrap: wrap;
 }
 
-.aqi-now__value {
+.info-now__value {
   font-family: var(--font-display), "Oswald", sans-serif;
   font-size: 3.2rem;
   line-height: 1;
 }
 
-.aqi-now__name {
+.info-now__name {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -1272,12 +1272,18 @@ a {
   font-size: 1.1rem;
 }
 
-.aqi-now__advice {
+.info-now__advice {
   margin: 8px 0 18px;
   line-height: 1.45;
 }
 
-.aqi-dot {
+.info-now__note {
+  display: inline-block;
+  margin-top: 4px;
+  color: var(--muted);
+}
+
+.info-dot {
   flex: none;
   width: 12px;
   height: 12px;
@@ -1286,18 +1292,17 @@ a {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--band) 25%, transparent);
 }
 
-.aqi-scale {
+.info-scale {
   position: relative;
   padding-top: 4px;
 }
 
-.aqi-scale__bar {
+.info-scale__bar {
   height: 10px;
   border-radius: 999px;
-  background: linear-gradient(90deg, #3dbe6b 0 16.7%, #f2c230 16.7% 33.3%, #f2882b 33.3% 50%, #e5484d 50% 66.7%, #9b4dca 66.7% 100%);
 }
 
-.aqi-scale__pin {
+.info-scale__pin {
   position: absolute;
   top: -1px;
   width: 20px;
@@ -1309,21 +1314,64 @@ a {
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
 }
 
-.aqi-scale__ticks {
-  display: flex;
-  justify-content: space-between;
+.info-scale__ticks {
+  position: relative;
+  height: 1.2em;
   margin-top: 8px;
   font-size: 0.75rem;
   color: var(--muted);
 }
 
-.aqi-sheet__intro {
+.info-scale__ticks span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.info-scale__ticks span:first-child {
+  transform: none;
+}
+
+.info-scale__ticks span:last-child {
+  transform: translateX(-100%);
+}
+
+.info-scale__day {
+  position: absolute;
+  top: 4px;
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f6b25a, #ffd88a 50%, #f6b25a);
+}
+
+.info-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.info-facts div {
+  display: grid;
+  gap: 2px;
+}
+
+.info-facts span {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.info-facts strong {
+  font-size: 1.15rem;
+}
+
+.info-sheet__intro {
   margin: 0 0 14px;
   color: var(--muted);
   line-height: 1.45;
 }
 
-.aqi-bands {
+.info-bands {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -1331,7 +1379,7 @@ a {
   gap: 6px;
 }
 
-.aqi-band {
+.info-band {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 12px;
@@ -1341,35 +1389,35 @@ a {
   background: #f7f5f2;
 }
 
-.aqi-band .aqi-dot {
+.info-band .info-dot {
   margin-top: 5px;
 }
 
-.aqi-band--now {
+.info-band--now {
   background: color-mix(in srgb, var(--band) 14%, #fff);
   outline: 2px solid color-mix(in srgb, var(--band) 55%, transparent);
 }
 
-.aqi-band__top {
+.info-band__top {
   display: flex;
   justify-content: space-between;
   gap: 10px;
 }
 
-.aqi-band__range {
+.info-band__range {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.aqi-band p {
+.info-band p {
   margin: 4px 0 0;
   font-size: 0.9rem;
   color: var(--muted);
   line-height: 1.4;
 }
 
-.aqi-band__tag {
+.info-band__tag {
   display: inline-block;
   margin-left: 8px;
   vertical-align: 2px;
@@ -1377,11 +1425,11 @@ a {
   font-weight: 700;
   padding: 3px 8px;
   border-radius: 999px;
-  background: var(--ink);
-  color: #fff;
+  background: var(--charcoal);
+  color: var(--paper);
 }
 
-.aqi-sheet__source {
+.info-sheet__source {
   margin: 14px 0 0;
   font-size: 0.78rem;
   color: var(--muted);
@@ -1489,6 +1537,11 @@ a {
   animation: sheetup 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.sheet::-webkit-scrollbar {
+  display: none;
 }
 
 /* Phones: full-screen sheet (Settings), clear of the notch and home bar. */

@@ -17,10 +17,10 @@ const EVENTS = new Set([
   "app_installed",
   "units_changed",
   "refresh_tap",
-  "aqi_info_open",
+  "info_open",
 ]);
 
-const ALLOWED_PROPS = new Set(["mode", "region", "visit", "method", "step", "result", "count", "ids", "platform", "units"]);
+const ALLOWED_PROPS = new Set(["mode", "region", "visit", "method", "step", "result", "count", "ids", "platform", "units", "metric"]);
 
 export async function POST(req: Request) {
   if (rateLimited(req, 120)) return new Response(null, { status: 429 });

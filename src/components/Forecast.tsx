@@ -3,7 +3,7 @@ import type { Units, Weather } from "@/lib/types";
 import { aqiLabel, fmtDay, fmtTemp, fmtTime, fmtWind, localStamp, nowStamp, stampToLocal, toTemp, uvLabel } from "@/lib/format";
 import { useState } from "react";
 import { WeatherIcon } from "./WeatherIcon";
-import { AqiSheet } from "./AqiSheet";
+import { DetailSheet, type Detail } from "./DetailSheets";
 import { track } from "@/lib/analytics";
 
 function upcoming(w: Weather, n: number) {
@@ -128,27 +128,32 @@ export function Tiles({ w, units, h12 }: { w: Weather; units: Units; h12: boolea
   const c = w.current;
   const today = w.daily[0];
   const uv = c.uv ?? today?.uvMax ?? 0;
-  const [aqiOpen, setAqiOpen] = useState(false);
+  const [open, setOpen] = useState<Detail | null>(null);
+  const info = (which: Detail, what: string) => ({
+    onInfo: () => {
+      track("info_open", { metric: which });
+      setOpen(which);
+    },
+    infoLabel: `More about ${what}`,
+  });
   return (
     <section className="card" aria-labelledby="tiles-h">
       <h2 id="tiles-h" className="card__title">
         Today in detail
       </h2>
       <div className="tiles">
-        <Tile label="Feels like" value={fmtTemp(c.feels, units)} sub={`Actual ${fmtTemp(c.temp, units)}`} icon="M10 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0z" />
-        <Tile label="Humidity" value={`${Math.round(c.humidity)}%`} icon="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z" />
-        <Tile label="Wind" value={fmtWind(c.wind, units)} sub={`Gusts ${fmtWind(c.gust, units)}`} icon="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8" />
-        <Tile label="UV index" value={String(Math.round(uv))} sub={uvLabel(uv)} icon="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2" />
+        <Tile label="Feels like" value={fmtTemp(c.feels, units)} sub={`Actual ${fmtTemp(c.temp, units)}`} icon="M10 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0z" {...info("feels", "feels like")} />
+        <Tile label="Humidity" value={`${Math.round(c.humidity)}%`} icon="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z" {...info("humidity", "humidity")} />
+        <Tile label="Wind" value={fmtWind(c.wind, units)} sub={`Gusts ${fmtWind(c.gust, units)}`} icon="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8" {...info("wind", "the wind speed")} />
+        <Tile label="UV index" value={String(Math.round(uv))} sub={uvLabel(uv)} icon="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2"
+          {...info("uv", "the UV index")}
+        />
         <Tile
           label="Air quality"
           value={c.aqi !== null ? String(Math.round(c.aqi)) : "—"}
           sub={c.aqi !== null ? `AQI · ${aqiLabel(c.aqi)}` : "Not available"}
           icon="M4 10h10a3 3 0 1 0-3-3M4 14h14a3 3 0 1 1-3 3M4 18h6"
-          onInfo={() => {
-            track("aqi_info_open");
-            setAqiOpen(true);
-          }}
-          infoLabel="What the air quality index means"
+          {...info("aqi", "the air quality index")}
         />
         {today && (
           <Tile
@@ -156,10 +161,11 @@ export function Tiles({ w, units, h12 }: { w: Weather; units: Units; h12: boolea
             value={fmtTime(today.sunrise, h12)}
             sub={`Sets ${fmtTime(today.sunset, h12)}`}
             icon="M3 18h18M7 18a5 5 0 0 1 10 0M12 4v4M5 10l1.5 1.5M19 10l-1.5 1.5"
+            {...info("sun", "sunrise and sunset")}
           />
         )}
       </div>
-      {aqiOpen && <AqiSheet aqi={c.aqi} onClose={() => setAqiOpen(false)} />}
+      {open && <DetailSheet which={open} w={w} units={units} h12={h12} onClose={() => setOpen(null)} />}
       <p className="sr-only">Temperatures shown as {toTemp(0, units) === 32 ? "Fahrenheit" : "Celsius"}.</p>
     </section>
   );
