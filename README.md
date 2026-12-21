@@ -2,6 +2,8 @@
 
 Weather, turned into decisions. An installable Next.js web app that turns the forecast into advice for commuters: when to leave, what to carry and how to get there. No AI: a rules engine with 12 scenarios written ahead of time. The full spec is in [docs/PRD.md](docs/PRD.md).
 
+Live: https://forecasto-three.vercel.app. Every push to `main` deploys to production on Vercel; other branches get preview deploys.
+
 ## Run it
 
 ```bash
