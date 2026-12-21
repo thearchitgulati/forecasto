@@ -1487,6 +1487,31 @@ a {
   color: var(--charcoal);
   box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.2);
   animation: sheetup 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Phones: full-screen sheet (Settings), clear of the notch and home bar. */
+@media (max-width: 767px) {
+  .sheet--full {
+    margin: 0;
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  /* Padding on the sticky header, so it stays clear of the status bar while scrolling. */
+  .sheet--full .sheet__inner {
+    padding-top: 0;
+  }
+  .sheet--full .sheet__head {
+    padding-top: calc(12px + var(--safe-t));
+  }
+}
+
+.sheet__inner:focus {
+  outline: none;
 }
 
 .sheet::backdrop {

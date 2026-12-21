@@ -1,18 +1,59 @@
 "use client";
 import { useEffect, useRef } from "react";
 
-/** Modal sheet built on <dialog>: focus trap, Escape to close, bottom sheet on phones, centered on laptops. */
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+// Freeze the page behind open sheets. iOS Safari ignores overflow:hidden on
+// <body> for touch scrolling, so pin the body in place and restore the offset.
+let locks = 0;
+let savedY = 0;
+function lockScroll() {
+  if (locks++ > 0) return;
+  savedY = window.scrollY;
+  const b = document.body.style;
+  b.position = "fixed";
+  b.top = `-${savedY}px`;
+  b.left = "0";
+  b.right = "0";
+  b.overflow = "hidden";
+}
+function unlockScroll() {
+  if (--locks > 0) return;
+  const b = document.body.style;
+  b.position = b.top = b.left = b.right = b.overflow = "";
+  window.scrollTo(0, savedY);
+}
+
+/**
+ * Modal sheet built on <dialog>: focus trap, Escape to close, page behind frozen.
+ * Bottom sheet on phones (full screen with `full`), centered card on laptops.
+ */
+export function Sheet({
+  title,
+  onClose,
+  children,
+  full = false,
+}: {
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+  full?: boolean;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const d = ref.current;
     if (d && !d.open) d.showModal();
-    return () => d?.close();
+    // Start focus on the sheet itself, not the close button, so phones don't open with a focus ring.
+    inner.current?.focus({ preventScroll: true });
+    lockScroll();
+    return () => {
+      d?.close();
+      unlockScroll();
+    };
   }, []);
   return (
     <dialog
       ref={ref}
-      className="sheet"
+      className={`sheet${full ? " sheet--full" : ""}`}
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault();
@@ -22,7 +63,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
         if (e.target === ref.current) onClose();
       }}
     >
-      <div className="sheet__inner">
+      <div className="sheet__inner" ref={inner} tabIndex={-1}>
         <header className="sheet__head">
           <h2>{title}</h2>
           <button className="icon-btn" onClick={onClose} aria-label="Close">

@@ -45,7 +45,7 @@ export function Settings({
   const platform = detectPlatform(!!installEvt);
 
   return (
-    <Sheet title="Settings" onClose={onClose}>
+    <Sheet title="Settings" onClose={onClose} full>
       <div className="settings">
         <section>
           <h3>Place</h3>
