@@ -1653,13 +1653,12 @@ a {
   border-radius: 22px;
 }
 
-@media (max-width: 1023px) {
-  .has-install .hero {
-    padding-bottom: 120px;
-  }
-  .has-install .home__sheet {
-    padding-bottom: calc(120px + var(--safe-b));
-  }
+/* Keep the install banner or card from covering the hero strip and the last card. */
+.has-install .hero {
+  padding-bottom: 120px;
+}
+.has-install .home__sheet {
+  padding-bottom: calc(120px + var(--safe-b));
 }
 
 .install--card {
@@ -1736,40 +1735,26 @@ a {
   }
 }
 
+/* Laptops and desktop windows: the same scrolling page as phones (sky and
+   statement first, forecast below), with content held to a readable width. */
 @media (min-width: 1024px) {
-  .home {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(400px, 36vw, 640px);
-    height: 100svh;
-    overflow: hidden;
-  }
-  .home__hero {
-    height: 100svh;
-    overflow-y: auto;
-  }
   .hero {
-    min-height: 100%;
-    padding: 28px 56px 40px;
+    min-height: 92svh;
+    padding: 28px max(56px, calc((100% - 1120px) / 2)) 48px;
   }
   .statement {
-    font-size: clamp(4.5rem, 6.4vw, 8rem);
+    font-size: clamp(4.5rem, 6.4vw, 7.5rem);
+  }
+  .hero__detail,
+  .also {
+    max-width: 680px;
   }
   .home__sheet {
-    grid-template-columns: 1fr;
-    margin: 16px 16px 16px 0;
-    height: calc(100svh - 32px);
-    overflow-y: auto;
-    border-radius: 30px;
-    padding: 18px;
-    align-content: start;
-    scrollbar-width: thin;
+    padding: 32px max(32px, calc((100% - 1088px) / 2)) 40px;
+    gap: 18px;
   }
   .now__temp {
     font-size: 6rem;
-  }
-  .empty,
-  .skeleton {
-    grid-column: 1 / -1;
   }
 }
 
