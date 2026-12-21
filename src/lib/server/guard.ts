@@ -6,11 +6,12 @@ import "server-only";
 type Entry<T> = { value: T; expires: number };
 const caches = new Map<string, Map<string, Entry<unknown>>>();
 
-export async function cached<T>(bucket: string, key: string, ttlMs: number, load: () => Promise<T>): Promise<T> {
+/** `maxAgeMs` lets one caller (a manual refresh) refuse an entry older than that, even if its ttl has not passed. */
+export async function cached<T>(bucket: string, key: string, ttlMs: number, load: () => Promise<T>, maxAgeMs = Infinity): Promise<T> {
   let map = caches.get(bucket);
   if (!map) caches.set(bucket, (map = new Map()));
   const hit = map.get(key);
-  if (hit && hit.expires > Date.now()) return hit.value as T;
+  if (hit && hit.expires > Date.now() && Date.now() - (hit.expires - ttlMs) < maxAgeMs) return hit.value as T;
   const value = await load();
   map.set(key, { value, expires: Date.now() + ttlMs });
   if (map.size > 5000) {

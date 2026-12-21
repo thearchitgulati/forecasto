@@ -8,8 +8,10 @@ export async function GET(req: Request) {
   const lon = parseCoord(url.searchParams.get("lon"), 180);
   if (lat === null || lon === null) return json({ error: "Invalid coordinates" }, 400);
   try {
-    const data = await cached("weather", `${lat},${lon}`, 10 * 60_000, () => fetchWeather(lat, lon));
-    return json(data, 200, 300);
+    // A manual refresh (fresh=1) skips browser and CDN caches and accepts server data up to a minute old.
+    const fresh = url.searchParams.get("fresh") === "1";
+    const data = await cached("weather", `${lat},${lon}`, 10 * 60_000, () => fetchWeather(lat, lon), fresh ? 60_000 : Infinity);
+    return json(data, 200, fresh ? 0 : 300);
   } catch {
     console.error("weather route: upstream failure");
     return json({ error: "Weather service unavailable" }, 502);

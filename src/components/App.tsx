@@ -74,15 +74,21 @@ function Main({ boot }: { boot: Boot }) {
   const h12 = uses12h(place?.countryCode);
 
   // Callers set the "loading"/"refreshing" status; load only reports the outcome.
-  const load = useCallback(async (p: Place) => {
+  const load = useCallback(async (p: Place, manual = false) => {
     inflight.current?.abort();
     const c = new AbortController();
     inflight.current = c;
     try {
-      const res = await fetch(`/api/weather?lat=${p.lat}&lon=${p.lon}`, { signal: AbortSignal.any([c.signal, AbortSignal.timeout(9000)]) });
+      const started = Date.now();
+      const res = await fetch(`/api/weather?lat=${p.lat}&lon=${p.lon}${manual ? "&fresh=1" : ""}`, {
+        signal: AbortSignal.any([c.signal, AbortSignal.timeout(9000)]),
+        ...(manual ? { cache: "no-store" as const } : {}),
+      });
       if (!res.ok) throw new Error("bad status");
       const data = (await res.json()) as Weather;
       if (!data?.hourly?.length || !data.current) throw new Error("bad data");
+      // Keep the spinner up long enough to see, so a tap always feels acknowledged.
+      if (manual) await new Promise((r) => setTimeout(r, Math.max(0, 700 - (Date.now() - started))));
       if (c.signal.aborted) return;
       setWeather(data);
       store.setWeather(p, data);
@@ -118,9 +124,9 @@ function Main({ boot }: { boot: Boot }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [place, load]);
 
-  function refresh(p: Place, quiet: boolean) {
+  function refresh(p: Place, quiet: boolean, manual = false) {
     setStatus(quiet ? "refreshing" : "loading");
-    load(p);
+    load(p, manual);
   }
 
   const setPlace = (p: Place) => {
@@ -202,7 +208,7 @@ function Main({ boot }: { boot: Boot }) {
               onSettings={() => setSheet("settings")}
               onRefresh={() => {
                 track("refresh_tap");
-                refresh(place, true);
+                refresh(place, true, true);
               }}
               busy={status === "loading" || status === "refreshing"}
               updated={updated}

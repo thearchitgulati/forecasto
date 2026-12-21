@@ -845,6 +845,7 @@ a {
 
 .topbar__right {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 4px;
 }
@@ -862,7 +863,7 @@ a {
   font-weight: 600;
   font-size: 1.05rem;
   cursor: pointer;
-  max-width: 70vw;
+  min-width: 0; /* lets a long city name shrink with an ellipsis instead of pushing the icons off-screen */
 }
 
 .place-btn span {
@@ -1278,6 +1279,13 @@ a {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+/* Same look, but a 44px-tall tap target. */
+.trips__edit {
+  padding: 13px 8px;
+  margin: -13px -8px -13px 0;
+  min-height: 44px;
 }
 
 .head-info {
