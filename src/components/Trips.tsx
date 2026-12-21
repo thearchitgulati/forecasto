@@ -1,0 +1,114 @@
+"use client";
+import type { Hour, Mode, Place, Prefs, Units, Weather } from "@/lib/types";
+import type { EngineResult } from "@/lib/engine";
+import { dayOfWeek, fmtTemp, fmtTime, fmtWind, localStamp, minutesOf, nowStamp, stampToLocal } from "@/lib/format";
+import { thresholdsFor } from "@/lib/regions";
+import { WeatherIcon } from "./WeatherIcon";
+
+const MODE_LABEL: Record<Mode, string> = { car: "car", transit: "metro or bus", bike: "bike", walk: "walk" };
+const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+function daysLabel(days: number[]): string {
+  const d = [...days].sort((a, b) => a - b);
+  if (d.length === 7) return "Every day";
+  if (d.join() === "1,2,3,4,5") return "Mon–Fri";
+  if (d.join() === "0,6") return "Weekends";
+  return d.map((x) => DAY[x]).join(", ");
+}
+
+function modesLabel(modes: Mode[]): string {
+  const s = modes.map((m) => MODE_LABEL[m]).join(", ");
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+type Verdict = { text: string; tone: "ok" | "rain" | "cold" | "hot" | "wind" };
+
+/** A one-word read of a trip hour, using the same local thresholds as the advice. */
+function verdict(h: Hour, country: string): Verdict {
+  const t = thresholdsFor(country);
+  if (h.pop >= 40) return { text: h.code >= 71 && h.code <= 77 ? "Snow likely" : "Rain likely", tone: "rain" };
+  if (h.gust >= 50) return { text: "Gusty", tone: "wind" };
+  if (t && h.feels <= t.carryJacket) return { text: "Cold", tone: "cold" };
+  if (t && h.feels >= t.hotRide) return { text: "Hot", tone: "hot" };
+  return { text: "Looks fine", tone: "ok" };
+}
+
+function Trip({ label, at, hour, units, h12, country, dark }: { label: string; at: string; hour: Hour; units: Units; h12: boolean; country: string; dark: boolean }) {
+  const v = verdict(hour, country);
+  return (
+    <div className="trip">
+      <div className="trip__when">
+        <span className="trip__label">{label}</span>
+        <strong className="trip__time">{fmtTime(at, h12)}</strong>
+      </div>
+      <WeatherIcon code={hour.code} isDay={hour.isDay} size={44} onDark={dark} />
+      <div className="trip__temp">
+        <strong>{fmtTemp(hour.temp, units)}</strong>
+        <span>Feels {fmtTemp(hour.feels, units)}</span>
+      </div>
+      <ul className="trip__facts">
+        <li>
+          <span>Rain</span> {hour.pop}%
+        </li>
+        <li>
+          <span>Gusts</span> {fmtWind(hour.gust, units)}
+        </li>
+      </ul>
+      <span className={`trip__chip trip__chip--${v.tone}`}>{v.text}</span>
+    </div>
+  );
+}
+
+/** The weather at the two moments the user told us about: leaving and coming back. */
+export function Trips({
+  w,
+  prefs,
+  place,
+  units,
+  h12,
+  result,
+  dark,
+  onEdit,
+}: {
+  w: Weather;
+  prefs: Prefs;
+  place: Place;
+  units: Units;
+  h12: boolean;
+  result: EngineResult | null;
+  dark: boolean;
+  onEdit: () => void;
+}) {
+  // Follow the advice's day; outside launch regions, look ahead once the trip home has passed.
+  const now = nowStamp(w.utcOffsetSeconds);
+  const today = stampToLocal(now).slice(0, 10);
+  const date =
+    result?.targetDate ??
+    (now % 1440 > minutesOf(prefs.ret) + 60 ? stampToLocal(localStamp(`${today}T00:00`) + 1440).slice(0, 10) : today);
+  const when = date === today ? "today" : "tomorrow";
+  const at = (hm: string) => w.hourly.find((h) => h.time === `${date}T${hm.slice(0, 2)}:00`);
+  const out = at(prefs.leave);
+  const back = at(prefs.ret);
+  if (!out || !back) return null;
+  const usual = prefs.days.includes(dayOfWeek(date));
+  return (
+    <section className="card trips" aria-labelledby="trips-h">
+      <div className="card__head">
+        <h2 id="trips-h" className="card__title">
+          Your trips {when}
+        </h2>
+        <button className="link trips__edit" onClick={onEdit}>
+          Edit
+        </button>
+      </div>
+      <div className="trips__list">
+        <Trip label="Leave" at={`${date}T${prefs.leave}`} hour={out} units={units} h12={h12} country={place.countryCode} dark={dark} />
+        <Trip label="Come back" at={`${date}T${prefs.ret}`} hour={back} units={units} h12={h12} country={place.countryCode} dark={dark} />
+      </div>
+      <p className="trips__foot">
+        {[modesLabel(prefs.modes), daysLabel(prefs.days)].filter(Boolean).join(" · ")}
+        {!usual && ` · Not one of your usual days`}
+      </p>
+    </section>
+  );
+}

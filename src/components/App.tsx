@@ -10,6 +10,7 @@ import { isStandalone, track } from "@/lib/analytics";
 import { Sky } from "./Sky";
 import { Onboarding } from "./Onboarding";
 import { Hero } from "./Hero";
+import { Trips } from "./Trips";
 import { Daily, Hourly, RainTimeline, Tiles } from "./Forecast";
 import { Settings } from "./Settings";
 import { PlaceSheet } from "./PlaceSheet";
@@ -218,7 +219,19 @@ function Main({ boot }: { boot: Boot }) {
             )}
             <RainTimeline w={weather} h12={h12} />
             <Hourly w={weather} units={units} h12={h12} dark={isDarkSky(sky)} />
-            <Tiles w={weather} units={units} h12={h12} />
+            <div className="stack">
+              <Tiles w={weather} units={units} h12={h12} />
+              <Trips
+                w={weather}
+                prefs={prefs}
+                place={place}
+                units={units}
+                h12={h12}
+                result={result}
+                dark={isDarkSky(sky)}
+                onEdit={() => setSheet("settings")}
+              />
+            </div>
             <Daily w={weather} units={units} dark={isDarkSky(sky)} />
             <footer className="credits">
               <span>Updated {updated}</span>

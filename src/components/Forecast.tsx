@@ -189,7 +189,7 @@ export function Daily({ w, units, dark = false }: { w: Weather; units: Units; da
   const hi = Math.max(...w.daily.map((d) => d.max));
   const span = Math.max(1, hi - lo);
   return (
-    <section className="card" aria-labelledby="daily-h">
+    <section className="card card--daily" aria-labelledby="daily-h">
       <h2 id="daily-h" className="card__title">
         Next 10 days
       </h2>
