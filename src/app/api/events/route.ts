@@ -1,0 +1,38 @@
+import { rateLimited } from "@/lib/server/guard";
+
+// Anonymous analytics sink for v1. The analytics tool is still to be chosen
+// (see PRD), so events are validated and written to the server log as one
+// JSON line each, with no IP, name, location or travel habit.
+
+const EVENTS = new Set([
+  "app_open",
+  "location_set",
+  "onboarding_step",
+  "onboarding_done",
+  "recommendation_shown",
+  "all_clear_shown",
+  "install_prompt_shown",
+  "install_accepted",
+  "install_dismissed",
+  "app_installed",
+  "units_changed",
+]);
+
+const ALLOWED_PROPS = new Set(["mode", "region", "visit", "method", "step", "result", "count", "ids", "platform", "units"]);
+
+export async function POST(req: Request) {
+  if (rateLimited(req, 120)) return new Response(null, { status: 429 });
+  try {
+    const body = await req.json();
+    if (!body || typeof body.event !== "string" || !EVENTS.has(body.event)) return new Response(null, { status: 400 });
+    const id = typeof body.id === "string" && /^[a-z0-9]{8,32}$/.test(body.id) ? body.id : "invalid";
+    const props: Record<string, string | number> = {};
+    for (const [k, v] of Object.entries(body.props ?? {})) {
+      if (ALLOWED_PROPS.has(k) && (typeof v === "string" || typeof v === "number")) props[k] = typeof v === "string" ? v.slice(0, 64) : v;
+    }
+    console.log(JSON.stringify({ t: new Date().toISOString(), event: body.event, id, props }));
+    return new Response(null, { status: 204 });
+  } catch {
+    return new Response(null, { status: 400 });
+  }
+}

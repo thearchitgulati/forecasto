@@ -1,0 +1,366 @@
+// Forecasto rules engine (v1): 12 scenarios from the PRD, no AI.
+// Windows → match → filter by travel mode → rank → top 3.
+
+import type { Hour, Mode, Prefs, Priority, Recommendation, Units, Weather } from "./types";
+import { thresholdsFor, type Thresholds } from "./regions";
+import { fmtTemp, fmtTime, fmtWind, localStamp, minutesOf, nowStamp, stampToLocal, dayOfWeek } from "./format";
+
+export const DEFAULT_PREFS: Prefs = {
+  name: "",
+  modes: ["car", "walk"],
+  leave: "08:00",
+  ret: "18:00",
+  days: [1, 2, 3, 4, 5],
+};
+
+export type EngineResult = {
+  /** "today" or "tomorrow": after the trip home, advice looks ahead to tomorrow. */
+  target: "today" | "tomorrow";
+  targetDate: string;
+  commuteDay: boolean;
+  recommendations: Recommendation[];
+};
+
+type Ctx = {
+  prefs: Prefs;
+  units: Units;
+  t: Thresholds;
+  h12: boolean;
+  morning: Hour[]; // empty when the morning window has passed
+  ret: Hour[]; // empty on non-commute days
+  leaveStamp: number;
+  hours: Hour[];
+  targetDate: string;
+  modes: Set<Mode>;
+};
+
+type Scenario = {
+  id: string;
+  priority: Priority;
+  modes: Mode[] | "all";
+  run: (c: Ctx) => Omit<Recommendation, "id" | "priority"> | null;
+};
+
+const maxBy = (hs: Hour[], f: (h: Hour) => number) => hs.reduce<Hour | null>((m, h) => (!m || f(h) > f(m) ? h : m), null);
+const minBy = (hs: Hour[], f: (h: Hour) => number) => hs.reduce<Hour | null>((m, h) => (!m || f(h) < f(m) ? h : m), null);
+const avg = (hs: Hour[], f: (h: Hour) => number) => hs.reduce((s, h) => s + f(h), 0) / hs.length;
+const both = (c: Ctx) => [...c.morning, ...c.ret];
+const time = (c: Ctx, h: Hour | string) => fmtTime(typeof h === "string" ? h : h.time, c.h12, true);
+const plusHour = (t: string) => stampToLocal(localStamp(t) + 60);
+/** The other way to travel, from the user's own modes. */
+const altMode = (c: Ctx) => (c.modes.has("transit") || !c.modes.has("car") ? "metro" : "car");
+
+export const SCENARIOS: Scenario[] = [
+  {
+    id: "R1",
+    priority: 1,
+    modes: ["bike", "walk"],
+    run: (c) => {
+      const wet = c.morning.filter((h) => h.pop >= 70);
+      if (!wet.length) return null;
+      const chance = Math.max(...wet.map((h) => h.pop));
+      const alt = altMode(c);
+      return {
+        headline: `Take the ${alt} today.`,
+        emphasis: alt,
+        detail: `Rain is likely ${time(c, wet[0])}–${time(c, plusHour(wet[wet.length - 1].time))} (${chance}%). Take the ${alt} today.`,
+        footer: { label: "Rain starts", value: time(c, wet[0]) },
+      };
+    },
+  },
+  {
+    id: "R2",
+    priority: 1,
+    modes: ["car"],
+    run: (c) => {
+      const wet = c.morning.filter((h) => h.pop >= 70);
+      if (!wet.length) return null;
+      return {
+        headline: "Leave 10 minutes early.",
+        emphasis: "early",
+        detail: `Rain ${time(c, wet[0])}–${time(c, plusHour(wet[wet.length - 1].time))} usually slows traffic. Leave 10 minutes early.`,
+        footer: { label: "Rain from", value: time(c, wet[0]) },
+      };
+    },
+  },
+  {
+    id: "R3",
+    priority: 2,
+    modes: "all",
+    run: (c) => {
+      if (!c.ret.length) return null;
+      if (c.morning.length && Math.max(...c.morning.map((h) => h.pop)) >= 40) return null; // morning must be dry
+      const peak = maxBy(c.ret, (h) => h.pop)!;
+      if (peak.pop < 40) return null;
+      const likely = peak.pop >= 70;
+      return {
+        headline: likely ? "Pack an umbrella for later." : "Carry an umbrella.",
+        emphasis: "umbrella",
+        detail: likely
+          ? `Rain is likely around ${time(c, peak)} (${peak.pop}%) when you head home. Take an umbrella or raincoat, or plan another way back.`
+          : `${c.morning.length ? "Dry now, but there’s" : "There’s"} a ${peak.pop}% chance of rain around ${time(c, peak)} when you head home. Carry an umbrella or raincoat.`,
+        footer: { label: `${peak.pop}% chance of rain`, value: time(c, peak) },
+      };
+    },
+  },
+  {
+    id: "R4",
+    priority: 1,
+    modes: "all",
+    run: (c) => {
+      if (!c.morning.length) return null;
+      const from = c.leaveStamp;
+      const start = c.hours.find((h) => {
+        const s = localStamp(h.time);
+        return s >= from && s <= from + 30 && h.pop >= 50 && h.precip >= 0.2;
+      });
+      if (!start) return null;
+      const before = c.hours.find((h) => localStamp(h.time) === localStamp(start.time) - 60);
+      if (before && before.pop >= 50) return null; // already raining, not starting
+      return {
+        headline: "Leave a little earlier.",
+        emphasis: "earlier",
+        detail: `Rain starts around ${time(c, start)}. Leave 10 minutes earlier to stay dry.`,
+        footer: { label: "Rain starts", value: time(c, start) },
+      };
+    },
+  },
+  {
+    id: "C1",
+    priority: 1,
+    modes: ["bike"],
+    run: (c) => {
+      const cold = minBy(both(c), (h) => h.feels);
+      if (!cold || cold.feels > c.t.tooColdToBike) return null;
+      const t = fmtTemp(cold.feels, c.units);
+      return {
+        headline: "Too cold to bike today.",
+        emphasis: "cold",
+        detail: `Feels like ${t} on your ride. Take the ${altMode(c)}, or wear gloves and warm layers.`,
+        footer: { label: "Feels like", value: t },
+      };
+    },
+  },
+  {
+    id: "C2",
+    priority: 2,
+    modes: "all",
+    run: (c) => {
+      if (!c.morning.length || !c.ret.length) return null;
+      const m = avg(c.morning, (h) => h.temp);
+      const r = avg(c.ret, (h) => h.temp);
+      if (m - r < 8) return null;
+      return {
+        headline: "Bring a jacket for later.",
+        emphasis: "jacket",
+        detail: `${fmtTemp(m, c.units)} now but ${fmtTemp(r, c.units)} when you head home. Carry a jacket.`,
+        footer: { label: "Heading home", value: fmtTemp(r, c.units) },
+      };
+    },
+  },
+  {
+    id: "C3",
+    priority: 2,
+    modes: "all",
+    run: (c) => {
+      const cold = minBy(c.morning, (h) => h.feels);
+      if (!cold || cold.feels > c.t.carryJacket) return null;
+      const t = fmtTemp(cold.feels, c.units);
+      return {
+        headline: "Wear a warm jacket.",
+        emphasis: "warm",
+        detail: `Cold morning, feels like ${t}. Wear a warm jacket.`,
+        footer: { label: "Feels like", value: t },
+      };
+    },
+  },
+  {
+    id: "H1",
+    priority: 0,
+    modes: "all",
+    run: (c) => {
+      if (!c.morning.length) return null;
+      const at = c.hours.find((h) => localStamp(h.time) === Math.floor(c.leaveStamp / 60) * 60);
+      if (!at || at.feels < c.t.extremeHeat) return null;
+      const later = c.hours.find((h) => {
+        const d = localStamp(h.time) - localStamp(at.time);
+        return d > 0 && d <= 120 && h.feels < c.t.extremeHeat;
+      });
+      if (!later) return null;
+      return {
+        headline: "Wait out the heat.",
+        emphasis: "heat",
+        detail: `Feels like ${fmtTemp(at.feels, c.units)} until ${time(c, later)}. If you can, leave after ${time(c, later)}, when it drops to ${fmtTemp(later.feels, c.units)}.`,
+        footer: { label: "Cooler after", value: time(c, later) },
+      };
+    },
+  },
+  {
+    id: "H2",
+    priority: 2,
+    modes: ["bike", "walk"],
+    run: (c) => {
+      const hot = maxBy(both(c), (h) => h.feels);
+      if (!hot || hot.feels < c.t.hotRide) return null;
+      const t = fmtTemp(hot.feels, c.units);
+      return {
+        headline: "Hot trip today.",
+        emphasis: "Hot",
+        detail: `Hot ride, feels like ${t}. Carry water, or take the ${altMode(c)}.`,
+        footer: { label: "Feels like", value: t },
+      };
+    },
+  },
+  {
+    id: "W1",
+    priority: 0,
+    modes: "all",
+    run: (c) => {
+      const start = localStamp(`${c.targetDate}T22:00`);
+      const night = c.hours.filter((h) => {
+        const s = localStamp(h.time);
+        return s >= start && s <= start + 5 * 60;
+      });
+      const peak = maxBy(night, (h) => h.gust);
+      if (!peak || peak.gust < 60) return null;
+      const g = fmtWind(peak.gust, c.units);
+      return {
+        headline: "Stay in late tonight.",
+        emphasis: "late",
+        detail: `Gusts up to ${g} after ${time(c, "22:00")}. Avoid going out late tonight.`,
+        footer: { label: "Gusts", value: g },
+      };
+    },
+  },
+  {
+    id: "W2",
+    priority: 1,
+    modes: ["bike"],
+    run: (c) => {
+      const peak = maxBy(both(c), (h) => h.gust);
+      if (!peak || peak.gust < 40) return null;
+      const g = fmtWind(peak.gust, c.units);
+      return {
+        headline: "Gusty ride today.",
+        emphasis: "Gusty",
+        detail: `Strong gusts on your ride (${g}). Allow extra time or take the ${altMode(c)}.`,
+        footer: { label: "Gusts", value: g },
+      };
+    },
+  },
+  {
+    id: "A2",
+    priority: 1,
+    modes: ["bike", "walk"],
+    run: (c) => {
+      const withAqi = both(c).filter((h) => h.aqi !== null);
+      const peak = maxBy(withAqi, (h) => h.aqi!);
+      if (!peak || peak.aqi! < 151) return null;
+      return {
+        headline: "The air is unhealthy today.",
+        emphasis: "unhealthy",
+        detail: `The air is unhealthy during your commute (US AQI ${peak.aqi}). Consider the ${altMode(c)} or wear a mask.`,
+        footer: { label: "US AQI", value: String(peak.aqi) },
+      };
+    },
+  },
+];
+
+/** When one scenario matches, these are redundant and dropped. */
+const SUPERSEDES: Record<string, string[]> = {
+  R1: ["R4"],
+  R2: ["R4"],
+  C1: ["C3"],
+  H1: ["H2"],
+};
+
+function hoursBetween(hours: Hour[], from: number, to: number): Hour[] {
+  // Hourly values cover the hour that starts at their time.
+  return hours.filter((h) => {
+    const s = localStamp(h.time);
+    return s + 60 > from && s <= to;
+  });
+}
+
+export function evaluate(
+  weather: Weather,
+  prefsIn: Partial<Prefs>,
+  countryCode: string,
+  units: Units,
+  h12: boolean,
+  now = Date.now(),
+): EngineResult | null {
+  const t = thresholdsFor(countryCode);
+  if (!t) return null; // outside launch countries: forecast only
+  const prefs: Prefs = { ...DEFAULT_PREFS, ...prefsIn };
+  if (!prefs.modes.length) prefs.modes = DEFAULT_PREFS.modes;
+
+  const nowS = nowStamp(weather.utcOffsetSeconds, now);
+  const today = stampToLocal(nowS).slice(0, 10);
+  const leaveM = minutesOf(prefs.leave);
+  const retM = minutesOf(prefs.ret);
+  const dayStart = (d: string) => localStamp(`${d}T00:00`);
+
+  const isCommute = (d: string) => prefs.days.includes(dayOfWeek(d));
+  const endOfDay = (d: string) => dayStart(d) + (isCommute(d) ? retM + 60 : 22 * 60);
+
+  let target: "today" | "tomorrow" = "today";
+  let targetDate = today;
+  if (nowS > endOfDay(today)) {
+    target = "tomorrow";
+    targetDate = stampToLocal(dayStart(today) + 24 * 60).slice(0, 10);
+  }
+  const commuteDay = isCommute(targetDate);
+  const base = dayStart(targetDate);
+  const from = target === "today" ? nowS : base;
+
+  let morning: Hour[];
+  let ret: Hour[];
+  let leaveStamp: number;
+  if (commuteDay) {
+    leaveStamp = base + leaveM;
+    morning = leaveStamp + 30 < from ? [] : hoursBetween(weather.hourly, Math.max(leaveStamp - 30, from), leaveStamp + 30);
+    ret = hoursBetween(weather.hourly, Math.max(base + retM - 60, from), base + retM + 60);
+  } else {
+    leaveStamp = Math.max(base + 7 * 60, from);
+    morning = hoursBetween(weather.hourly, leaveStamp, base + 22 * 60);
+    ret = [];
+  }
+
+  const ctx: Ctx = {
+    prefs,
+    units,
+    t,
+    h12,
+    morning,
+    ret,
+    leaveStamp,
+    hours: weather.hourly,
+    targetDate,
+    modes: new Set(prefs.modes),
+  };
+
+  const matched: Recommendation[] = [];
+  for (const s of SCENARIOS) {
+    if (s.modes !== "all" && !s.modes.some((m) => ctx.modes.has(m))) continue;
+    if (s.id === "A2" && !weather.aqiAvailable) continue;
+    const r = s.run(ctx);
+    if (r) matched.push({ id: s.id, priority: s.priority, ...r });
+  }
+
+  const dropped = new Set(matched.flatMap((r) => SUPERSEDES[r.id] ?? []));
+  let recs = matched.filter((r) => !dropped.has(r.id)).sort((a, b) => a.priority - b.priority);
+
+  if (target === "tomorrow") {
+    recs = recs.map((r) => ({
+      ...r,
+      headline: r.headline.replace(/today/g, "tomorrow").replace(/tonight/g, "tomorrow night"),
+      detail: r.detail.replace(/today/g, "tomorrow").replace(/tonight/g, "tomorrow night").replace(/ now but /, " in the morning but "),
+    }));
+  }
+  if (!commuteDay) {
+    recs = recs.map((r) => ({ ...r, detail: r.detail.replace(/ on your ride| during your commute/g, " today") }));
+  }
+
+  return { target, targetDate, commuteDay, recommendations: recs.slice(0, 3) };
+}

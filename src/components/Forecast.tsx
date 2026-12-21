@@ -1,0 +1,147 @@
+"use client";
+import type { Units, Weather } from "@/lib/types";
+import { aqiLabel, fmtDay, fmtTemp, fmtTime, fmtWind, localStamp, nowStamp, stampToLocal, toTemp, uvLabel } from "@/lib/format";
+import { WeatherIcon } from "./WeatherIcon";
+
+function upcoming(w: Weather, n: number) {
+  const nowHour = Math.floor(nowStamp(w.utcOffsetSeconds) / 60) * 60;
+  return w.hourly.filter((h) => localStamp(h.time) >= nowHour).slice(0, n);
+}
+
+export function Hourly({ w, units, h12 }: { w: Weather; units: Units; h12: boolean }) {
+  const hours = upcoming(w, 24);
+  return (
+    <section className="card" aria-labelledby="hourly-h">
+      <h2 id="hourly-h" className="card__title">
+        Next 24 hours
+      </h2>
+      <ol className="hourly" tabIndex={0} aria-label="Hourly forecast, scrolls sideways">
+        {hours.map((h, i) => (
+          <li key={h.time} className={i === 0 ? "is-now" : ""}>
+            <span className="hourly__time">{i === 0 ? "Now" : fmtTime(h.time, h12, true)}</span>
+            <WeatherIcon code={i === 0 ? w.current.code : h.code} isDay={i === 0 ? w.current.isDay : h.isDay} size={40} />
+            <span className="hourly__temp">{fmtTemp(i === 0 ? w.current.temp : h.temp, units)}</span>
+            <span className="hourly__pop">{h.pop >= 20 ? `${h.pop}%` : "\u00a0"}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+export function RainTimeline({ w, h12 }: { w: Weather; h12: boolean }) {
+  const hours = upcoming(w, 12);
+  const peak = Math.max(0, ...hours.map((h) => h.pop));
+  const first = hours.find((h) => h.pop >= 40);
+  const title =
+    peak < 20
+      ? "No rain expected in the next 12 hours"
+      : first
+        ? `${first.pop >= 70 ? "Rain likely" : "Rain possible"} from ${fmtTime(first.time, h12, true)}`
+        : `Low chance of rain, up to ${peak}%`;
+  return (
+    <section className="card" aria-labelledby="rain-h">
+      <p className="card__eyebrow">Rain, next 12 hours</p>
+      <h2 id="rain-h" className="card__headline">
+        {title}
+      </h2>
+      {peak >= 20 && (
+        <div className="rainbars" role="img" aria-label={hours.map((h) => `${fmtTime(h.time, h12, true)} ${h.pop}%`).join(", ")}>
+          {hours.map((h) => (
+            <div key={h.time} className="rainbars__col">
+              <div className={`rainbars__bar ${h.pop >= 40 ? "is-high" : ""}`} style={{ height: `${Math.max(4, h.pop)}%` }} />
+            </div>
+          ))}
+          <div className="rainbars__axis">
+            {hours
+              .filter((_, i) => i % 3 === 0)
+              .map((h) => (
+                <span key={h.time}>{fmtTime(h.time, h12, true)}</span>
+              ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function Daily({ w, units }: { w: Weather; units: Units }) {
+  const today = stampToLocal(nowStamp(w.utcOffsetSeconds)).slice(0, 10);
+  const lo = Math.min(...w.daily.map((d) => d.min));
+  const hi = Math.max(...w.daily.map((d) => d.max));
+  const span = Math.max(1, hi - lo);
+  return (
+    <section className="card" aria-labelledby="daily-h">
+      <h2 id="daily-h" className="card__title">
+        Next 10 days
+      </h2>
+      <ul className="daily">
+        {w.daily.map((d) => (
+          <li key={d.date}>
+            <span className="daily__day">{fmtDay(d.date, today)}</span>
+            <span className="daily__icon">
+              <WeatherIcon code={d.code} size={34} />
+              <span className="daily__pop">{d.pop >= 20 ? `${d.pop}%` : ""}</span>
+            </span>
+            <span className="daily__lo" aria-label={`Low ${fmtTemp(d.min, units)}`}>
+              {fmtTemp(d.min, units)}
+            </span>
+            <span className="range" aria-hidden="true">
+              <span className="range__fill" style={{ left: `${((d.min - lo) / span) * 100}%`, right: `${((hi - d.max) / span) * 100}%` }} />
+            </span>
+            <span className="daily__hi" aria-label={`High ${fmtTemp(d.max, units)}`}>
+              {fmtTemp(d.max, units)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Tile({ label, value, sub, icon }: { label: string; value: string; sub?: string; icon: string }) {
+  return (
+    <div className="tile">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" className="tile__icon">
+        <path d={icon} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      <span className="tile__label">{label}</span>
+      <span className="tile__value">{value}</span>
+      {sub && <span className="tile__sub">{sub}</span>}
+    </div>
+  );
+}
+
+export function Tiles({ w, units, h12 }: { w: Weather; units: Units; h12: boolean }) {
+  const c = w.current;
+  const today = w.daily[0];
+  const uv = c.uv ?? today?.uvMax ?? 0;
+  return (
+    <section className="card" aria-labelledby="tiles-h">
+      <h2 id="tiles-h" className="card__title">
+        Today in detail
+      </h2>
+      <div className="tiles">
+        <Tile label="Feels like" value={fmtTemp(c.feels, units)} sub={`Actual ${fmtTemp(c.temp, units)}`} icon="M10 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0z" />
+        <Tile label="Humidity" value={`${Math.round(c.humidity)}%`} icon="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z" />
+        <Tile label="Wind" value={fmtWind(c.wind, units)} sub={`Gusts ${fmtWind(c.gust, units)}`} icon="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8" />
+        <Tile label="UV index" value={String(Math.round(uv))} sub={uvLabel(uv)} icon="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2" />
+        <Tile
+          label="Air quality"
+          value={c.aqi !== null ? String(Math.round(c.aqi)) : "—"}
+          sub={c.aqi !== null ? `US AQI · ${aqiLabel(c.aqi)}` : "Not available"}
+          icon="M4 10h10a3 3 0 1 0-3-3M4 14h14a3 3 0 1 1-3 3M4 18h6"
+        />
+        {today && (
+          <Tile
+            label="Sunrise · Sunset"
+            value={fmtTime(today.sunrise, h12)}
+            sub={`Sets ${fmtTime(today.sunset, h12)}`}
+            icon="M3 18h18M7 18a5 5 0 0 1 10 0M12 4v4M5 10l1.5 1.5M19 10l-1.5 1.5"
+          />
+        )}
+      </div>
+      <p className="sr-only">Temperatures shown as {toTemp(0, units) === 32 ? "Fahrenheit" : "Celsius"}.</p>
+    </section>
+  );
+}

@@ -1,0 +1,306 @@
+"use client";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Place, Prefs, Units, Weather } from "@/lib/types";
+import { evaluate, DEFAULT_PREFS } from "@/lib/engine";
+import { defaultUnits, uses12h } from "@/lib/regions";
+import { skyKind } from "@/lib/conditions";
+import { fmtTime, nowStamp, stampToLocal } from "@/lib/format";
+import { store } from "@/lib/storage";
+import { isStandalone, track } from "@/lib/analytics";
+import { Sky } from "./Sky";
+import { Onboarding } from "./Onboarding";
+import { Hero } from "./Hero";
+import { Daily, Hourly, RainTimeline, Tiles } from "./Forecast";
+import { Settings } from "./Settings";
+import { PlaceSheet } from "./PlaceSheet";
+import { InstallPrompt, useInstall } from "./Install";
+
+type Status = "idle" | "loading" | "refreshing" | "ok" | "error" | "offline";
+const STALE_MS = 15 * 60_000;
+
+type Boot = { place: Place | null; prefs: Prefs; units: Units | null; onboarded: boolean; weather: Weather | null };
+
+function readBoot(): Boot {
+  const place = store.getPlace();
+  return {
+    place,
+    prefs: store.getPrefs(),
+    units: store.getUnits(),
+    onboarded: store.isOnboarded(),
+    weather: place ? store.getWeather(place) : null,
+  };
+}
+
+export default function App() {
+  const [boot, setBoot] = useState<Boot | null>(null);
+  useEffect(() => {
+    // Storage is only readable in the browser; render the splash until then.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setBoot(readBoot());
+  }, []);
+  if (!boot) return <Splash />;
+  return <Main boot={boot} />;
+}
+
+function Splash() {
+  return (
+    <div className="splash">
+      <Sky kind="clear-day" />
+      <div className="splash__logo">
+        <span className="logo-dot" aria-hidden="true" /> Forecasto
+      </div>
+    </div>
+  );
+}
+
+function Main({ boot }: { boot: Boot }) {
+  const [place, setPlaceState] = useState<Place | null>(boot.place);
+  const [prefs, setPrefsState] = useState<Prefs>(boot.prefs);
+  const [manualUnits, setManualUnits] = useState<Units | null>(boot.units);
+  const [onboarded, setOnboarded] = useState(boot.onboarded && !!boot.place);
+  const [weather, setWeather] = useState<Weather | null>(boot.weather);
+  const [status, setStatus] = useState<Status>(
+    !boot.weather ? "loading" : Date.now() - boot.weather.fetchedAt < STALE_MS ? "ok" : "refreshing",
+  );
+  const [sheet, setSheet] = useState<"none" | "settings" | "place">("none");
+  const [tick, setTick] = useState(0);
+  const inflight = useRef<AbortController | null>(null);
+  const { evt, setEvt } = useInstall();
+
+  const units: Units = manualUnits ?? defaultUnits(place?.countryCode);
+  const h12 = uses12h(place?.countryCode);
+
+  // Callers set the "loading"/"refreshing" status; load only reports the outcome.
+  const load = useCallback(async (p: Place) => {
+    inflight.current?.abort();
+    const c = new AbortController();
+    inflight.current = c;
+    try {
+      const res = await fetch(`/api/weather?lat=${p.lat}&lon=${p.lon}`, { signal: AbortSignal.any([c.signal, AbortSignal.timeout(9000)]) });
+      if (!res.ok) throw new Error("bad status");
+      const data = (await res.json()) as Weather;
+      if (!data?.hourly?.length || !data.current) throw new Error("bad data");
+      if (c.signal.aborted) return;
+      setWeather(data);
+      store.setWeather(p, data);
+      setStatus("ok");
+    } catch (e) {
+      if (c.signal.aborted && (e as Error).name === "AbortError") return;
+      setStatus(navigator.onLine ? "error" : "offline");
+    }
+  }, []);
+
+  // First load, and refresh when stale or when the app comes back to the front.
+  useEffect(() => {
+    if (!place) return;
+    const fresh = weather && Date.now() - weather.fetchedAt < STALE_MS;
+    // load() only sets state after its fetch resolves.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!fresh) load(place);
+    const onVis = () => {
+      if (document.visibilityState !== "visible") return;
+      setTick((t) => t + 1);
+      const w = store.getWeather(place);
+      if (!w || Date.now() - w.fetchedAt > STALE_MS) refresh(place, true);
+    };
+    const onOnline = () => refresh(place, true);
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("online", onOnline);
+    const t = setInterval(() => setTick((x) => x + 1), 60_000);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("online", onOnline);
+      clearInterval(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [place, load]);
+
+  function refresh(p: Place, quiet: boolean) {
+    setStatus(quiet ? "refreshing" : "loading");
+    load(p);
+  }
+
+  const setPlace = (p: Place) => {
+    setPlaceState(p);
+    store.setPlace(p);
+    const cached = store.getWeather(p);
+    setWeather(cached);
+    setStatus(cached ? "refreshing" : "loading");
+  };
+  const setPrefs = (p: Prefs) => {
+    setPrefsState(p);
+    store.setPrefs(p);
+  };
+  const setUnits = (u: Units) => {
+    setManualUnits(u);
+    store.setUnits(u);
+    track("units_changed", { units: `${u.temp}-${u.wind}` });
+  };
+
+  const result = useMemo(
+    () => (weather && place ? evaluate(weather, prefs, place.countryCode, units, h12) : null),
+    // tick re-evaluates as the clock moves on
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [weather, place, prefs, units.temp, units.wind, h12, tick],
+  );
+
+  // Analytics: one app_open per session, and what the hero showed.
+  const opened = useRef(false);
+  const lastShown = useRef("");
+  useEffect(() => {
+    if (!weather || !place || !onboarded) return;
+    if (!opened.current) {
+      opened.current = true;
+      const { returning } = store.firstOpenToday();
+      track("app_open", { mode: isStandalone() ? "installed" : "browser", region: place.countryCode, visit: returning ? "returning" : "new" });
+    }
+    if (!result) return;
+    const sig = `${result.targetDate}:${result.recommendations.map((r) => r.id).join(",")}`;
+    if (sig === lastShown.current) return;
+    lastShown.current = sig;
+    if (result.recommendations.length)
+      track("recommendation_shown", { ids: result.recommendations.map((r) => r.id).join(","), count: result.recommendations.length });
+    else track("all_clear_shown");
+  }, [weather, place, onboarded, result]);
+
+  if (!onboarded || !place) {
+    return (
+      <Onboarding
+        initialPrefs={store.hasPrefs() ? prefs : DEFAULT_PREFS}
+        onPlace={(p) => {
+          setPlace(p);
+        }}
+        onDone={(p) => {
+          setPrefs(p);
+          store.setOnboarded();
+          setOnboarded(true);
+        }}
+      />
+    );
+  }
+
+  const sky = weather ? skyKind(weather.current.code, weather.current.isDay, weather.current.feels, weather.current.aqi) : "clear-day";
+  const updated = weather ? fmtTime(stampToLocal(nowStamp(weather.utcOffsetSeconds, weather.fetchedAt)), h12) : "";
+
+  const statusChip =
+    status === "loading" || status === "refreshing" ? (
+      <span className="status" role="status">
+        <span className="spinner spinner--sm" aria-hidden="true" /> Updating
+      </span>
+    ) : null;
+
+  return (
+    <div className={`home sky-${sky}`}>
+      <Sky kind={sky} className="home__sky" />
+      {weather ? (
+        <>
+          <div className="home__hero">
+            <Hero
+              w={weather}
+              place={place}
+              units={units}
+              name={prefs.name.trim()}
+              result={result}
+              onPlace={() => setSheet("place")}
+              onSettings={() => setSheet("settings")}
+              status={statusChip}
+            />
+          </div>
+          <main className="home__sheet">
+            {(status === "error" || status === "offline") && (
+              <div className="notice" role="alert">
+                <span>
+                  {status === "offline" ? `You’re offline. Showing weather from ${updated}.` : `Couldn’t refresh. Showing weather from ${updated}.`}
+                </span>
+                <button className="btn btn--ghost btn--sm" onClick={() => refresh(place, true)}>
+                  Try again
+                </button>
+              </div>
+            )}
+            <RainTimeline w={weather} h12={h12} />
+            <Hourly w={weather} units={units} h12={h12} />
+            <Tiles w={weather} units={units} h12={h12} />
+            <Daily w={weather} units={units} />
+            <footer className="credits">
+              <span>Updated {updated}</span>
+              <span>
+                Weather data by{" "}
+                <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
+                  Open-Meteo.com
+                </a>
+              </span>
+            </footer>
+          </main>
+        </>
+      ) : (
+        <EmptyState status={status} onRetry={() => refresh(place, false)} onPlace={() => setSheet("place")} />
+      )}
+
+      <InstallPrompt ready={!!weather && status !== "loading"} evt={evt} onUsed={() => setEvt(null)} />
+
+      {sheet === "settings" && (
+        <Settings
+          place={place}
+          prefs={prefs}
+          units={units}
+          installEvt={evt}
+          onClose={() => setSheet("none")}
+          onPrefs={setPrefs}
+          onUnits={setUnits}
+          onChangePlace={() => setSheet("place")}
+          onReset={() => {
+            store.reset();
+            location.reload();
+          }}
+        />
+      )}
+      {sheet === "place" && (
+        <PlaceSheet
+          onClose={() => setSheet("none")}
+          onPick={(p, method) => {
+            track("location_set", { method });
+            setPlace(p);
+            setSheet("none");
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function EmptyState({ status, onRetry, onPlace }: { status: Status; onRetry: () => void; onPlace: () => void }) {
+  if (status === "offline" || status === "error")
+    return (
+      <div className="empty">
+        <h1 className="statement">
+          {status === "offline" ? (
+            <>
+              You’re <span className="outline">offline.</span>
+            </>
+          ) : (
+            <>
+              Couldn’t reach the <span className="outline">sky.</span>
+            </>
+          )}
+        </h1>
+        <p className="hero__detail">{status === "offline" ? "Connect to get your forecast." : "The weather service didn’t answer. Try again in a moment."}</p>
+        <div className="onb__actions">
+          <button className="btn btn--primary" onClick={onRetry}>
+            Try again
+          </button>
+          <button className="btn btn--ghost" onClick={onPlace}>
+            Change location
+          </button>
+        </div>
+      </div>
+    );
+  return (
+    <div className="skeleton" aria-busy="true" aria-label="Loading your forecast">
+      <div className="sk sk--bar" />
+      <div className="sk sk--temp" />
+      <div className="sk sk--line" />
+      <div className="sk sk--line sk--short" />
+      <div className="sk sk--card" />
+    </div>
+  );
+}

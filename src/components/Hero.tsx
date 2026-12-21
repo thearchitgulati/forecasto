@@ -1,0 +1,171 @@
+"use client";
+import type { Place, Recommendation, Units, Weather } from "@/lib/types";
+import type { EngineResult } from "@/lib/engine";
+import { conditionLabel, iconKind } from "@/lib/conditions";
+import { fmtTemp, minutesOf, nowStamp, stampToLocal } from "@/lib/format";
+import { WeatherIcon } from "./WeatherIcon";
+
+type Statement = { headline: string; emphasis: string; detail: string; footer: { label: string; value: string } };
+
+function Outlined({ text, word }: { text: string; word: string }) {
+  const i = text.toLowerCase().indexOf(word.toLowerCase());
+  if (!word || i < 0) return <>{text}</>;
+  // Split into words so each rises in on its own.
+  const before = text.slice(0, i);
+  const hit = text.slice(i, i + word.length);
+  const after = text.slice(i + word.length);
+  let n = 0;
+  const words = (s: string) =>
+    s.split(/(\s+)/).map((w, k) =>
+      /^\s+$/.test(w) || !w ? (
+        w
+      ) : (
+        <span key={`${s}-${k}`} className="rise" style={{ animationDelay: `${n++ * 70}ms` }}>
+          {w}
+        </span>
+      ),
+    );
+  return (
+    <>
+      {words(before)}
+      <span className="rise outline" style={{ animationDelay: `${n++ * 70}ms` }}>
+        {hit}
+      </span>
+      {words(after)}
+    </>
+  );
+}
+
+function allClear(w: Weather, result: EngineResult, units: Units): Statement {
+  const day = w.daily.find((d) => d.date === result.targetDate) ?? w.daily[0];
+  const kind = iconKind(day.code);
+  const when = result.target === "today" ? "today" : "tomorrow";
+  const map: Record<string, [string, string]> = {
+    sun: [`Clear skies ${when}. Enjoy it.`, "Clear"],
+    "partly-day": [`An easy day ${when}.`, "easy"],
+    cloud: [`Grey, but nothing to plan around.`, "Grey"],
+    fog: [`Misty, but nothing to plan around.`, "Misty"],
+    drizzle: [`Damp, but your trips look fine.`, "fine"],
+    rain: [`Showers about, but your trips look fine.`, "fine"],
+    snow: [`Snowy, but your trips look fine.`, "fine"],
+    storm: [`Stormy later, but your trips look fine.`, "fine"],
+  };
+  const [headline, emphasis] = map[kind] ?? [`No weather worries ${when}.`, "worries"];
+  return {
+    headline,
+    emphasis,
+    detail: result.commuteDay
+      ? `No weather worries for your commute ${when}.`
+      : `Nothing in the forecast needs a change of plans ${when}.`,
+    footer: { label: result.target === "today" ? "High today" : "High tomorrow", value: fmtTemp(day.max, units) },
+  };
+}
+
+function greeting(w: Weather, name: string) {
+  const mins = minutesOf(stampToLocal(nowStamp(w.utcOffsetSeconds)));
+  const part = mins < 12 * 60 ? "Morning" : mins < 17 * 60 ? "Afternoon" : "Evening";
+  return name ? `${part}, ${name}` : `Good ${part.toLowerCase()}`;
+}
+
+export function Hero({
+  w,
+  place,
+  units,
+  name,
+  result,
+  onPlace,
+  onSettings,
+  status,
+}: {
+  w: Weather;
+  place: Place;
+  units: Units;
+  name: string;
+  result: EngineResult | null;
+  onPlace: () => void;
+  onSettings: () => void;
+  status: React.ReactNode;
+}) {
+  const c = w.current;
+  const today = w.daily[0];
+  const recs: Recommendation[] = result?.recommendations ?? [];
+  const label = conditionLabel(c.code, c.isDay);
+
+  const s: Statement = !result
+    ? {
+        headline: `${label} in ${place.name}.`,
+        emphasis: label,
+        detail: "Personal advice isn’t available in your region yet. Here’s your forecast.",
+        footer: { label: "High today", value: today ? fmtTemp(today.max, units) : fmtTemp(c.temp, units) },
+      }
+    : recs.length
+      ? recs[0]
+      : allClear(w, result, units);
+
+  const eyebrow = [greeting(w, name), result?.target === "tomorrow" ? "Here’s tomorrow" : null].filter(Boolean).join(" · ");
+
+  return (
+    <section className="hero" aria-labelledby="statement">
+      <header className="topbar">
+        <button className="place-btn" onClick={onPlace} aria-label={`Location: ${place.name}. Change location`}>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z" fill="none" stroke="currentColor" strokeWidth="1.8" />
+            <circle cx="12" cy="10" r="2.2" fill="currentColor" />
+          </svg>
+          <span>{place.name.toLowerCase()}</span>
+          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        </button>
+        <div className="topbar__right">
+          {status}
+          <button className="icon-btn" onClick={onSettings} aria-label="Settings">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <path d="M4 7h10M18 7h2M4 17h4M12 17h8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+              <circle cx="16" cy="7" r="2.2" fill="none" stroke="currentColor" strokeWidth="1.8" />
+              <circle cx="10" cy="17" r="2.2" fill="none" stroke="currentColor" strokeWidth="1.8" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div className="now">
+        <WeatherIcon code={c.code} isDay={c.isDay} size={92} className="now__icon float" />
+        <div className="now__temp" aria-label={`${fmtTemp(c.temp, units, true)}, ${label}`}>
+          {fmtTemp(c.temp, units)}
+        </div>
+        <div className="now__meta">
+          <span className="now__cond">{label}</span>
+          {today && (
+            <span className="now__lh">
+              L {fmtTemp(today.min, units)} &nbsp; H {fmtTemp(today.max, units)}
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="hero__body">
+        <p className="eyebrow">{eyebrow}</p>
+        <h1 id="statement" className="statement" key={s.headline}>
+          <Outlined text={s.headline} word={s.emphasis} />
+        </h1>
+        <p className="hero__detail">{s.detail}</p>
+        {result && recs.length > 1 && (
+          <ul className="also" aria-label="Also today">
+            {recs.slice(1).map((r) => (
+              <li key={r.id}>
+                <span className="also__dot" data-p={r.priority} aria-hidden="true" />
+                {r.detail}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <footer className="strip">
+        <span className="strip__label">{s.footer.label}</span>
+        <span className="strip__value">{s.footer.value}</span>
+      </footer>
+    </section>
+  );
+}
