@@ -38,5 +38,24 @@ await sharp(full).resize(512).png().toFile(`${out}/icon-maskable-512.png`);
 await sharp(Buffer.from(tile(2))).resize(32).png().toFile(`${out}/favicon-32.png`);
 await sharp(Buffer.from(tile(1))).resize(16).png().toFile(`${out}/favicon-16.png`);
 writeFileSync(`${out}/favicon.svg`, tile(2));
+// Classic /favicon.ico (16, 32, 48 PNG frames): crawlers and dashboards such as Vercel fetch it.
+const frames = await Promise.all(
+  [[16, 1], [32, 2], [48, 2]].map(async ([s, b]) => [s, await sharp(Buffer.from(tile(b))).resize(s).png().toBuffer()]),
+);
+const head = Buffer.alloc(6 + 16 * frames.length);
+head.writeUInt16LE(1, 2);
+head.writeUInt16LE(frames.length, 4);
+let offset = head.length;
+frames.forEach(([s, png], i) => {
+  const e = 6 + 16 * i;
+  head.writeUInt8(s, e);
+  head.writeUInt8(s, e + 1);
+  head.writeUInt16LE(1, e + 4);
+  head.writeUInt16LE(32, e + 6);
+  head.writeUInt32LE(png.length, e + 8);
+  head.writeUInt32LE(offset, e + 12);
+  offset += png.length;
+});
+writeFileSync("public/favicon.ico", Buffer.concat([head, ...frames.map(([, png]) => png)]));
 writeFileSync(`${out}/icon.svg`, square(art(3)));
 console.log("icons written");
