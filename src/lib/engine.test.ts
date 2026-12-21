@@ -146,3 +146,19 @@ describe("rules engine", () => {
     expect([...p].sort()).toEqual(p);
   });
 });
+
+import { ago } from "./format";
+describe("ago", () => {
+  it("reads naturally from seconds to days", () => {
+    expect(ago(3_000)).toBe("just now");
+    expect(ago(32_000)).toBe("a few seconds ago");
+    expect(ago(70_000)).toBe("a minute ago");
+    expect(ago(3 * 60_000)).toBe("a few minutes ago");
+    expect(ago(14 * 60_000)).toBe("14 minutes ago");
+    expect(ago(65 * 60_000)).toBe("an hour ago");
+    expect(ago(2 * 3_600_000 + 5 * 60_000)).toBe("2 hours ago");
+    expect(ago(30 * 3_600_000)).toBe("yesterday");
+    expect(ago(3 * 86_400_000)).toBe("3 days ago");
+    expect(ago(-5_000)).toBe("just now");
+  });
+});

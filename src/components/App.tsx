@@ -12,6 +12,7 @@ import { Onboarding } from "./Onboarding";
 import { Hero } from "./Hero";
 import { Trips } from "./Trips";
 import { BrandLockup } from "./BrandMark";
+import { TimeAgo } from "./TimeAgo";
 import { Daily, Hourly, RainTimeline, Tiles } from "./Forecast";
 import { Settings } from "./Settings";
 import { PlaceSheet } from "./PlaceSheet";
@@ -235,7 +236,9 @@ function Main({ boot }: { boot: Boot }) {
             </div>
             <Daily w={weather} units={units} dark={isDarkSky(sky)} />
             <footer className="credits">
-              <span>Updated {updated}</span>
+              <span>
+                Updated <TimeAgo at={weather.fetchedAt} title={updated} />
+              </span>
               <span>
                 Weather data by{" "}
                 <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">

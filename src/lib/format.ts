@@ -91,3 +91,19 @@ export function uvLabel(uv: number): string {
   if (uv < 11) return "Very high";
   return "Extreme";
 }
+
+/** Friendly age: "just now", "a few seconds ago", "a few minutes ago", "25 minutes ago", "2 hours ago"… */
+export function ago(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 10) return "just now";
+  if (s < 60) return "a few seconds ago";
+  const m = Math.floor(s / 60);
+  if (m < 2) return "a minute ago";
+  if (m < 5) return "a few minutes ago";
+  if (m < 60) return `${m} minutes ago`;
+  const h = Math.floor(m / 60);
+  if (h < 2) return "an hour ago";
+  if (h < 24) return `${h} hours ago`;
+  const d = Math.floor(h / 24);
+  return d === 1 ? "yesterday" : `${d} days ago`;
+}
