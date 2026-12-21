@@ -1,7 +1,7 @@
 "use client";
 import type { Place, Recommendation, Units, Weather } from "@/lib/types";
 import type { EngineResult } from "@/lib/engine";
-import { conditionLabel, iconKind } from "@/lib/conditions";
+import { conditionLabel, iconKind, skyKind } from "@/lib/conditions";
 import { fmtTemp, minutesOf, nowStamp, stampToLocal } from "@/lib/format";
 import { WeatherIcon } from "./WeatherIcon";
 
@@ -50,6 +50,15 @@ function allClear(w: Weather, result: EngineResult, units: Units): Statement {
     snow: [`Snowy, but your trips look fine.`, "fine"],
     storm: [`Stormy later, but your trips look fine.`, "fine"],
   };
+  // Unhealthy air shows as a hazy sky: say so rather than calling the day clear or grey.
+  const aqi = w.current.aqi;
+  if (result.target === "today" && aqi !== null && aqi >= 151)
+    return {
+      headline: "Hazy air today.",
+      emphasis: "Hazy",
+      detail: `The air is unhealthy (US AQI ${Math.round(aqi)}). Limit time outdoors and keep car windows up. Nothing else needs a change of plans.`,
+      footer: { label: "US AQI", value: String(Math.round(aqi)) },
+    };
   const [headline, emphasis] = map[kind] ?? [`No weather worries ${when}.`, "worries"];
   return {
     headline,
@@ -89,7 +98,9 @@ export function Hero({
   const c = w.current;
   const today = w.daily[0];
   const recs: Recommendation[] = result?.recommendations ?? [];
-  const label = conditionLabel(c.code, c.isDay);
+  const sky = skyKind(c.code, c.isDay, c.feels, c.aqi);
+  // Never call it sunny or clear under unhealthy haze.
+  const label = sky === "haze" ? "Hazy" : conditionLabel(c.code, c.isDay);
 
   const s: Statement = !result
     ? {
@@ -130,7 +141,13 @@ export function Hero({
       </header>
 
       <div className="now">
-        <WeatherIcon code={c.code} isDay={c.isDay} size={92} className="now__icon float" />
+        <WeatherIcon
+          code={c.code}
+          isDay={c.isDay}
+          size={92}
+          className="now__icon float"
+          onDark={["clear-night", "cloudy-night", "storm"].includes(sky)}
+        />
         <div className="now__temp" aria-label={`${fmtTemp(c.temp, units, true)}, ${label}`}>
           {fmtTemp(c.temp, units)}
         </div>
@@ -146,7 +163,11 @@ export function Hero({
 
       <div className="hero__body">
         <p className="eyebrow">{eyebrow}</p>
-        <h1 id="statement" className="statement" key={s.headline}>
+        <h1
+          id="statement"
+          className={`statement${Math.max(...s.headline.split(/\s+/).map((w) => w.length)) > 12 ? " statement--long" : ""}`}
+          key={s.headline}
+        >
           <Outlined text={s.headline} word={s.emphasis} />
         </h1>
         <p className="hero__detail">{s.detail}</p>

@@ -98,7 +98,7 @@ export const SCENARIOS: Scenario[] = [
         emphasis: "umbrella",
         detail: likely
           ? `Rain is likely around ${time(c, peak)} (${peak.pop}%) when you head home. Take an umbrella or raincoat, or plan another way back.`
-          : `${c.morning.length ? "Dry now, but there’s" : "There’s"} a ${peak.pop}% chance of rain around ${time(c, peak)} when you head home. Carry an umbrella or raincoat.`,
+          : `${c.morning.length ? "Dry when you leave, but there’s" : "There’s"} a ${peak.pop}% chance of rain around ${time(c, peak)} when you head home. Carry an umbrella or raincoat.`,
         footer: { label: `${peak.pop}% chance of rain`, value: time(c, peak) },
       };
     },
@@ -153,7 +153,7 @@ export const SCENARIOS: Scenario[] = [
       return {
         headline: "Bring a jacket for later.",
         emphasis: "jacket",
-        detail: `${fmtTemp(m, c.units)} now but ${fmtTemp(r, c.units)} when you head home. Carry a jacket.`,
+        detail: `${fmtTemp(m, c.units)} when you leave but ${fmtTemp(r, c.units)} when you head home. Carry a jacket.`,
         footer: { label: "Heading home", value: fmtTemp(r, c.units) },
       };
     },
@@ -355,7 +355,7 @@ export function evaluate(
     recs = recs.map((r) => ({
       ...r,
       headline: r.headline.replace(/today/g, "tomorrow").replace(/tonight/g, "tomorrow night"),
-      detail: r.detail.replace(/today/g, "tomorrow").replace(/tonight/g, "tomorrow night").replace(/ now but /, " in the morning but "),
+      detail: r.detail.replace(/today/g, "tomorrow").replace(/tonight/g, "tomorrow night"),
     }));
   }
   if (!commuteDay) {

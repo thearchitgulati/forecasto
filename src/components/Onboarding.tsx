@@ -65,13 +65,13 @@ export function Onboarding({
   return (
     <div className="onb">
       <Sky kind="clear-day" />
-      <div className="onb__panel">
+      <main className="onb__panel">
         <div className="onb__brand">
           <span className="logo-dot" aria-hidden="true" /> Forecasto
         </div>
 
         {step === "welcome" && (
-          <section className="onb__step" aria-labelledby="onb-welcome">
+          <section className="onb__step onb__step--first" aria-labelledby="onb-welcome">
             <h1 id="onb-welcome" className="statement statement--onb">
               Weather, turned into <span className="outline">decisions.</span>
             </h1>
@@ -203,7 +203,7 @@ export function Onboarding({
             </div>
           </section>
         )}
-      </div>
+      </main>
       {privacy && <PrivacyNote onClose={() => setPrivacy(false)} />}
     </div>
   );

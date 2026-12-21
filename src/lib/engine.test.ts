@@ -93,7 +93,7 @@ describe("rules engine", () => {
     const w = weather((t) => (hourOf(t) >= 16 ? { temp: 4, feels: 4 } : { temp: 14, feels: 14 }));
     const r = evaluate(w, { ...bike, modes: ["car"] }, "GB", UK, true, at("06:00"))!;
     expect(ids(r)).toContain("C2");
-    expect(r.recommendations.find((x) => x.id === "C2")!.detail).toBe("14° now but 4° when you head home. Carry a jacket.");
+    expect(r.recommendations.find((x) => x.id === "C2")!.detail).toBe("14° when you leave but 4° when you head home. Carry a jacket.");
   });
 
   it("H1 is a safety warning and ranks first", () => {

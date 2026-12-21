@@ -27,7 +27,20 @@ function Moon({ id }: { id: string }) {
   return <path d="M46 10a24 24 0 1 0 18 34A20 20 0 0 1 46 10z" fill={`url(#${id}m)`} />;
 }
 
-export function WeatherIcon({ code, isDay = true, size = 48, className }: { code: number; isDay?: boolean; size?: number; className?: string }) {
+export function WeatherIcon({
+  code,
+  isDay = true,
+  size = 48,
+  className,
+  onDark = false,
+}: {
+  code: number;
+  isDay?: boolean;
+  size?: number;
+  className?: string;
+  /** Lighter clouds for dark (night and storm) skies. */
+  onDark?: boolean;
+}) {
   const raw = useId().replace(/:/g, "");
   const id = `wi${raw}`;
   const kind = iconKind(code, isDay);
@@ -51,12 +64,12 @@ export function WeatherIcon({ code, isDay = true, size = 48, className }: { code
           <stop offset="100%" stopColor="#FF5A26" stopOpacity="0" />
         </radialGradient>
         <linearGradient id={`${id}c`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#5B5152" />
-          <stop offset="100%" stopColor="#2E2829" />
+          <stop offset="0%" stopColor={onDark ? "#E4DEDD" : "#5B5152"} />
+          <stop offset="100%" stopColor={onDark ? "#A79E9F" : "#2E2829"} />
         </linearGradient>
         <linearGradient id={`${id}cl`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#8A8283" />
-          <stop offset="100%" stopColor="#5E5657" />
+          <stop offset="0%" stopColor={onDark ? "#BDB5B6" : "#8A8283"} />
+          <stop offset="100%" stopColor={onDark ? "#857C7D" : "#5E5657"} />
         </linearGradient>
         <linearGradient id={`${id}m`} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor="#FFE7C2" />

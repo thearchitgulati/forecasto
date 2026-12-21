@@ -46,9 +46,9 @@ function Splash() {
   return (
     <div className="splash">
       <Sky kind="clear-day" />
-      <div className="splash__logo">
+      <main className="splash__logo">
         <span className="logo-dot" aria-hidden="true" /> Forecasto
-      </div>
+      </main>
     </div>
   );
 }
@@ -271,7 +271,7 @@ function Main({ boot }: { boot: Boot }) {
 function EmptyState({ status, onRetry, onPlace }: { status: Status; onRetry: () => void; onPlace: () => void }) {
   if (status === "offline" || status === "error")
     return (
-      <div className="empty">
+      <main className="empty">
         <h1 className="statement">
           {status === "offline" ? (
             <>
@@ -292,7 +292,7 @@ function EmptyState({ status, onRetry, onPlace }: { status: Status; onRetry: () 
             Change location
           </button>
         </div>
-      </div>
+      </main>
     );
   return (
     <div className="skeleton" aria-busy="true" aria-label="Loading your forecast">
