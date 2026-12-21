@@ -522,14 +522,27 @@ a {
   }
 }
 
-.logo-dot {
-  display: inline-block;
-  width: 0.9em;
-  height: 0.9em;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #ff8a4c, #ff4d1f 60%, #e63a12);
-  box-shadow: 0 0 0 0.18em rgba(255, 90, 38, 0.18);
-  vertical-align: -0.1em;
+/* Brand: Horizon mark + Poppins wordmark */
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+}
+
+.brand__mark {
+  flex: none;
+  filter: drop-shadow(0 4px 10px rgba(120, 50, 10, 0.18));
+}
+
+.brand__word {
+  font-family: var(--font-statement), var(--font-sans), sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+
+.install__mark {
+  flex: none;
+  border-radius: 12px;
 }
 
 /* ───────────────────────── Splash and onboarding ───────────────────────── */
@@ -2054,17 +2067,6 @@ a {
   bottom: 24px;
   width: 380px;
   border-radius: 22px;
-}
-
-.install__icon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: var(--paper);
-  font-size: 1.3rem;
 }
 
 .install__text {

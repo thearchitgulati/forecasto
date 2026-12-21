@@ -1,6 +1,6 @@
 // Forecasto service worker: keeps the app shell available offline.
 // The last forecast lives in localStorage, so the weather API is never cached here.
-const VERSION = "forecasto-v1";
+const VERSION = "forecasto-v2"; // bump when cached shell files (icons) change
 const SHELL = ["/", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png"];
 
 self.addEventListener("install", (event) => {

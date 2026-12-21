@@ -1,4 +1,5 @@
 "use client";
+import { BrandMark } from "./BrandMark";
 import { useEffect, useState } from "react";
 import { isStandalone, track } from "@/lib/analytics";
 import { store } from "@/lib/storage";
@@ -123,9 +124,7 @@ export function InstallPrompt({ ready, evt, onUsed }: { ready: boolean; evt: BIP
   const desktop = isDesktop();
   return (
     <aside className={`install ${desktop ? "install--card" : "install--banner"}`} role="dialog" aria-label="Install Forecasto">
-      <div className="install__icon" aria-hidden="true">
-        <span className="logo-dot" />
-      </div>
+      <BrandMark size={44} className="install__mark" />
       <div className="install__text">
         <strong>Install Forecasto.</strong> Get your morning recommendation in one tap.
         {desktop && platform === "native" && " It opens in its own window."}

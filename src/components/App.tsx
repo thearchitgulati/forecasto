@@ -11,6 +11,7 @@ import { Sky } from "./Sky";
 import { Onboarding } from "./Onboarding";
 import { Hero } from "./Hero";
 import { Trips } from "./Trips";
+import { BrandLockup } from "./BrandMark";
 import { Daily, Hourly, RainTimeline, Tiles } from "./Forecast";
 import { Settings } from "./Settings";
 import { PlaceSheet } from "./PlaceSheet";
@@ -48,7 +49,7 @@ function Splash() {
     <div className="splash">
       <Sky kind="clear-day" />
       <main className="splash__logo">
-        <span className="logo-dot" aria-hidden="true" /> Forecasto
+        <BrandLockup size={40} />
       </main>
     </div>
   );

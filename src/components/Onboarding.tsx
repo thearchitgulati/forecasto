@@ -1,4 +1,5 @@
 "use client";
+import { BrandLockup } from "./BrandMark";
 import { useState } from "react";
 import type { Mode, Place, Prefs } from "@/lib/types";
 import { locate, type LocateError } from "@/lib/locate";
@@ -67,7 +68,7 @@ export function Onboarding({
       <Sky kind="clear-day" />
       <main className="onb__panel">
         <div className="onb__brand">
-          <span className="logo-dot" aria-hidden="true" /> Forecasto
+          <BrandLockup size={30} />
         </div>
 
         {step === "welcome" && (
