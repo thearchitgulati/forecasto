@@ -84,7 +84,7 @@ export function Onboarding({
                 {locating ? "Finding you…" : "Use my location"}
               </button>
               <button className="btn btn--ghost" onClick={() => setStep("search")} disabled={locating}>
-                Search for a city instead
+                Choose a city
               </button>
             </div>
             <p className="onb__fine">
