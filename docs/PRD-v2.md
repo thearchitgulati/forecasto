@@ -102,11 +102,11 @@ Not stored: email, account, device details, location history, or anything from o
 2. **Subscribe and update endpoints**: validate input, allow only known push-service hosts, rate limit, store the record. No accounts: the subscription endpoint is the record's key.
 3. **Scheduler**: runs every 5 minutes, finds users whose trip falls in the next lead-time window, fetches the forecast (cached per rounded place, so many users in one city cost one request), runs the engine, and sends if needed.
 4. **Shared rules engine**: the engine is already plain TypeScript; the server reuses it so app and alerts never disagree.
-5. **Storage**: a small Redis database. Decided: Upstash, free tier (500,000 commands a month, 256 MB, per Upstash's pricing page). Built as one index set plus one record per device: a scheduler run costs 3 commands (kill-switch flag, index, one batched read of all records) however many users there are, plus 2 per alert sent. At 5-minute runs that is about 26,000 commands a month before any alerts, against the 500,000 free allowance. Revisit past a few thousand users, when the batched read gets large.
+5. **Storage**: a small Redis database. Decided: Upstash, free tier (500,000 commands a month, 256 MB, per Upstash's pricing page). Built as one index set plus one record per device: a scheduler run costs 3 commands (kill-switch flag, index, one batched read of all records) however many users there are, plus 2 per alert sent. At 10-minute runs that is about 13,000 commands a month before any alerts, against the 500,000 free allowance. Revisit past a few thousand users, when the batched read gets large.
 6. **Analytics**: new allow-listed events (below).
 
 ### Constraints to check before committing
-- **Scheduling. Decided: GitHub Actions now, Vercel Pro later.** Vercel Hobby cron jobs run at most once a day. A workflow calls the secret-protected endpoint every 5 minutes. It is free only while the repository is public; a private repository would exhaust the free allowance. Scheduled runs can start late, and GitHub switches schedules off after 60 days without repository activity. Watch the run history during the soak and move to Vercel Pro if runs are too late or unreliable.
+- **Scheduling. Decided: GitHub Actions now, Vercel Pro later.** Vercel Hobby cron jobs run at most once a day. A workflow calls the secret-protected endpoint every 10 minutes. It is free only while the repository is public; a private repository would exhaust the free allowance. Scheduled runs can start late, and GitHub switches schedules off after 60 days without repository activity. Watch the run history during the soak and move to Vercel Pro if runs are too late or unreliable.
 - **Forgiving timing.** An alert stays due from its target time until the trip starts, so a late or missed run delays it instead of losing it. The "last alert sent" record makes this safe.
 - **Endpoint protection.** The scheduler endpoint requires a secret in a header, kept in server environment variables only, never in the repo and never sent to the browser.
 - **iPhone:** web push only works from the installed home-screen app on iOS 16.4 or later. Part of the audience will not be reachable until they install.
@@ -154,7 +154,7 @@ Not stored: email, account, device details, location history, or anything from o
 - Rollout: everyone at once, with a kill switch and send caps.
 - Name: alerts address the user by first name, switchable off.
 - Defaults: leave and return alerts both on, each can be switched off separately.
-- Scheduler: GitHub Actions every 5 minutes (changed 2026-12-24; free while the repo is public, runs can be late), Vercel Pro later if alerts take off or it proves unreliable.
+- Scheduler: GitHub Actions every 10 minutes (changed 2026-12-24; free while the repo is public, runs can be late), Vercel Pro later if alerts take off or it proves unreliable.
 
 ## Open questions
 1. ~~Scheduler: free or paid?~~ Decided: free external scheduler now, Vercel Pro later. Still to pick: which free scheduler, in the spike.
