@@ -56,7 +56,7 @@ Server settings (never `NEXT_PUBLIC_`, never committed; locally in `.env.local`)
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Generate with `npx web-push generate-vapid-keys` |
 | `CRON_SECRET` | A long random string the timer sends as `Authorization: Bearer <secret>` |
 | `VAPID_SUBJECT` (optional) | A URL, not an email; defaults to the site |
-| `ALERTS_BETA=1` (optional) | Soak mode: alerts show only in browsers that opened `/?alerts=beta` once. Remove it to release to everyone |
+| `ALERTS_BETA=1` (optional) | Soak mode: alerts show only in browsers that opened `/?alerts=beta` once, or where the credits line at the bottom of Settings was tapped five times (for the iPhone home-screen app). Remove it to release to everyone |
 | `ALERTS_PAUSED=1` (optional) | Also stops sending, but needs a redeploy; prefer `?pause=1` |
 
 With any of the first three groups missing, the app shows no alert UI at all.

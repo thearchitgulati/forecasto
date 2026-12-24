@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { store } from "@/lib/storage";
 import type { Place, Prefs, Units } from "@/lib/types";
 import { isLaunchCountry } from "@/lib/regions";
 import { Sheet } from "./Sheet";
@@ -123,6 +124,14 @@ export function Settings({
   const [privacy, setPrivacy] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const platform = detectPlatform(!!installEvt);
+  // Soak mode on iPhone: the home-screen app has its own storage and no address bar, so five taps
+  // on the credits line does what opening /?alerts=beta does in a browser.
+  const taps = useRef(0);
+  const onCreditsTap = () => {
+    if (++taps.current < 5) return;
+    store.setBeta();
+    location.reload();
+  };
 
   return (
     <Sheet title="Settings" onClose={onClose} full>
@@ -222,7 +231,7 @@ export function Settings({
             )}
           </div>
         </section>
-        <p className="muted small">
+        <p className="muted small" onClick={onCreditsTap}>
           Weather data by{" "}
           <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
             Open-Meteo.com
