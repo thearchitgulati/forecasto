@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { store } from "@/lib/storage";
+import { sendTest } from "@/lib/push";
 import type { Place, Prefs, Units } from "@/lib/types";
 import { isLaunchCountry } from "@/lib/regions";
 import { Sheet } from "./Sheet";
@@ -27,6 +28,14 @@ function AlertsSection({ al, prefs }: { al: AlertsApi; prefs: Prefs }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const onOff = (v: boolean): "on" | "off" => (v ? "on" : "off");
+  const test = async () => {
+    setBusy(true);
+    setMsg("");
+    const r = await sendTest();
+    setBusy(false);
+    if (r === "expired") return setMsg("This device’s alert setup has expired. Turn alerts off and on again.");
+    setMsg(r === "sent" ? "Sent. It should appear in a few seconds. If it doesn’t, check that notifications are allowed for Forecasto and Focus or Do Not Disturb is off." : "Couldn’t send a test just now. Please try again in a minute.");
+  };
   return (
     <section>
       <h3>Alerts</h3>
@@ -86,6 +95,17 @@ function AlertsSection({ al, prefs }: { al: AlertsApi; prefs: Prefs }) {
             </div>
           )}
           <p className="muted small">We keep your rounded city, schedule and settings on our server to send these. Never your movements.</p>
+          <div className="row">
+            <span>Check that alerts reach you</span>
+            <button className="btn btn--ghost btn--sm" disabled={busy} onClick={test}>
+              Send test alert
+            </button>
+          </div>
+          {msg && (
+            <p className="muted small" role="status">
+              {msg}
+            </p>
+          )}
           <div className="row">
             <span>Turn off and delete my alert data</span>
             <button className="btn btn--ghost btn--sm" disabled={busy} onClick={async () => { setBusy(true); await al.disable(); setBusy(false); }}>

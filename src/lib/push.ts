@@ -81,6 +81,18 @@ export async function turnOn(c: SyncContext): Promise<TurnOn> {
   }
 }
 
+/** Asks the server to send a test notification to this device. */
+export async function sendTest(): Promise<"sent" | "expired" | "error"> {
+  try {
+    const sub = await currentSubscription();
+    if (!sub) return "expired";
+    const res = await fetch("/api/push/test", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) });
+    return res.ok ? "sent" : res.status === 410 || res.status === 404 ? "expired" : "error";
+  } catch {
+    return "error";
+  }
+}
+
 /** Turn off and delete: removes the server record, then the browser's subscription. */
 export async function turnOff(): Promise<void> {
   try {
