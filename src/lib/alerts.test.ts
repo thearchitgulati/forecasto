@@ -46,12 +46,13 @@ function record(over: Partial<AlertRecord> = {}): AlertRecord {
 const rainAt18 = (t: string) => (t === `${DAY}T18:00` ? { pop: 80, precip: 2, code: 63 } : {});
 
 describe("tripsDue", () => {
-  it("is due from the lead time until the catch-up window closes", () => {
+  it("is due from the lead time until the trip starts, so a late run still delivers", () => {
     const r = record();
     expect(tripsDue(r, at("07:29"), 0)).toEqual([]);
     expect(tripsDue(r, at("07:30"), 0)).toEqual([{ trip: "leave", date: DAY }]);
     expect(tripsDue(r, at("07:44"), 0)).toEqual([{ trip: "leave", date: DAY }]);
-    expect(tripsDue(r, at("07:46"), 0)).toEqual([]);
+    expect(tripsDue(r, at("07:59"), 0)).toEqual([{ trip: "leave", date: DAY }]);
+    expect(tripsDue(r, at("08:00"), 0)).toEqual([]);
   });
 
   it("covers the return trip and respects the lead time", () => {
@@ -59,7 +60,7 @@ describe("tripsDue", () => {
     expect(tripsDue(record({ lead: 15 }), at("17:45"), 0)).toEqual([{ trip: "ret", date: DAY }]);
   });
 
-  it("never fires once the trip time has passed, however long the catch-up", () => {
+  it("never fires once the trip time has passed", () => {
     expect(tripsDue(record({ lead: 15 }), at("08:00"), 0)).toEqual([]);
   });
 

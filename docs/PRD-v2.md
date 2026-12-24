@@ -106,8 +106,8 @@ Not stored: email, account, device details, location history, or anything from o
 6. **Analytics**: new allow-listed events (below).
 
 ### Constraints to check before committing
-- **Scheduling. Decided: free now, Vercel Pro later.** Vercel's docs confirm Hobby cron jobs run at most once a day, so they cannot do 5-minute checks. v2 starts with a free outside scheduler (a free cron service or a Cloudflare scheduled worker, to be picked in the spike) calling a secret-protected endpoint every 5 minutes. GitHub Actions is ruled out: the shortest interval is 5 minutes, runs are often late, scheduled workflows can be switched off after 60 days of inactivity, and a private repo would likely use up its free minutes. Move to Vercel Pro (about $20 a month, to be confirmed on Vercel's own pricing page) if alerts take off or the free scheduler proves unreliable; this should be a small change because the endpoint stays the same.
-- **Forgiving timing.** Each run also handles trips that fell due in the previous 15 minutes and have not been alerted, so a late or missed ping delays an alert instead of losing it. The "last alert sent" record makes this safe.
+- **Scheduling. Decided: GitHub Actions now, Vercel Pro later.** Vercel Hobby cron jobs run at most once a day. A workflow calls the secret-protected endpoint every 5 minutes. It is free only while the repository is public; a private repository would exhaust the free allowance. Scheduled runs can start late, and GitHub switches schedules off after 60 days without repository activity. Watch the run history during the soak and move to Vercel Pro if runs are too late or unreliable.
+- **Forgiving timing.** An alert stays due from its target time until the trip starts, so a late or missed run delays it instead of losing it. The "last alert sent" record makes this safe.
 - **Endpoint protection.** The scheduler endpoint requires a secret in a header, kept in server environment variables only, never in the repo and never sent to the browser.
 - **iPhone:** web push only works from the installed home-screen app on iOS 16.4 or later. Part of the audience will not be reachable until they install.
 - **Timing accuracy:** with a 5-minute scheduler, alerts arrive within about 5 minutes of target. Fine for "around 5:30 for a 6:00 leave"; not for exact-minute promises.
@@ -154,7 +154,7 @@ Not stored: email, account, device details, location history, or anything from o
 - Rollout: everyone at once, with a kill switch and send caps.
 - Name: alerts address the user by first name, switchable off.
 - Defaults: leave and return alerts both on, each can be switched off separately.
-- Scheduler: free outside scheduler now, Vercel Pro later if alerts take off or the free one is unreliable.
+- Scheduler: GitHub Actions every 5 minutes (changed 2026-12-24; free while the repo is public, runs can be late), Vercel Pro later if alerts take off or it proves unreliable.
 
 ## Open questions
 1. ~~Scheduler: free or paid?~~ Decided: free external scheduler now, Vercel Pro later. Still to pick: which free scheduler, in the spike.

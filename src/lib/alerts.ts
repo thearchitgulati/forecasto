@@ -31,14 +31,11 @@ export type AlertRecord = {
 
 export type AlertMessage = { title: string; body: string; tag: string; url: string; trip: Trip; date: string };
 
-/** A late or missed scheduler run may still deliver an alert, up to this long after its target time. */
-export const CATCH_UP_MIN = 15;
-
 const timeOf = (r: AlertRecord, trip: Trip) => (trip === "leave" ? r.prefs.leave : r.prefs.ret);
 
 /**
- * Trips whose alert is due now. An alert is due from (trip time minus lead) for CATCH_UP_MIN minutes,
- * never once the trip time has passed, on the user's chosen days, and only once per trip per day.
+ * Trips whose alert is due now. An alert is due from (trip time minus lead) until the trip starts, so a late
+ * scheduler run delays it instead of losing it. Never after that, only on chosen days, once per trip per day.
  * `slack` widens the window; the scheduler uses it to pre-filter with a possibly out-of-date UTC offset.
  */
 export function tripsDue(r: AlertRecord, nowMs: number, utcOffsetSeconds: number, slack = 0): { trip: Trip; date: string }[] {
@@ -49,7 +46,7 @@ export function tripsDue(r: AlertRecord, nowMs: number, utcOffsetSeconds: number
     if (!r.trips[trip] || !r.prefs.days.includes(dayOfWeek(date)) || r.sent[trip] === date) continue;
     const tripS = localStamp(`${date}T${timeOf(r, trip).slice(0, 5)}`);
     const alertS = tripS - r.lead;
-    if (nowS >= alertS - slack && nowS <= alertS + CATCH_UP_MIN + slack && nowS < tripS + slack) out.push({ trip, date });
+    if (nowS >= alertS - slack && nowS < tripS + slack) out.push({ trip, date });
   }
   return out;
 }
