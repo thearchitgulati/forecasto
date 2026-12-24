@@ -55,7 +55,7 @@ export async function syncAlerts(sub: PushSubscription, c: SyncContext): Promise
       sub: { endpoint: j.endpoint, keys: j.keys },
       place: { lat: c.place.lat, lon: c.place.lon, countryCode: c.place.countryCode },
       offset: c.offset,
-      prefs: { name: c.prefs.name, modes: c.prefs.modes, leave: c.prefs.leave, ret: c.prefs.ret, days: c.prefs.days },
+      prefs: { name: c.alerts.useName ? c.prefs.name : "", modes: c.prefs.modes, leave: c.prefs.leave, ret: c.prefs.ret, days: c.prefs.days },
       units: c.units,
       h12: c.h12,
       lead: c.alerts.lead,

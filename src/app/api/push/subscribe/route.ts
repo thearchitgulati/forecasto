@@ -43,7 +43,7 @@ export async function POST(req: Request) {
     id,
     sub: { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } },
     place: { lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100, countryCode: cc },
-    prefs: { name: typeof p.name === "string" ? p.name.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 40) : "", modes, leave: p.leave, ret: p.ret, days },
+    prefs: { name: b.useName !== false && typeof p.name === "string" ? p.name.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 40) : "", modes, leave: p.leave, ret: p.ret, days },
     units: { temp: b.units?.temp === "f" ? "f" : "c", wind: b.units?.wind === "mph" ? "mph" : "kmh" },
     h12: b.h12 === true,
     lead,
