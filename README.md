@@ -44,7 +44,7 @@ How it fits together:
 - `src/lib/alerts.ts`: pure logic. When is an alert due, and what does it say. Reuses the engine and the trip verdict, so alerts match the app.
 - `src/lib/server/store.ts`: records in Upstash Redis over REST (in memory in development; alerts switch off in production without Upstash).
 - `src/lib/server/push.ts`: Web Push with VAPID.
-- `src/app/api/push/`: `key`, `subscribe`, `unsubscribe`, and `run` (the scheduler, called every 10 minutes by a [cron-job.org](https://cron-job.org) job that sends the secret; `?pause=1` and `?pause=0` are the kill switch).
+- `src/app/api/push/`: `key`, `subscribe`, `unsubscribe`, and `run` (the scheduler, called every 10 minutes by a [cron-job.org](https://cron-job.org) job that sends the secret; `?pause=1` and `?pause=0` are the kill switch and need `ADMIN_SECRET`; a run with a failed forecast or send answers 502).
 - `public/sw.js`: shows the notification and handles taps and the Useful / Not useful buttons.
 - `src/components/useAlerts.ts`, `AlertsCard.tsx`, and the Alerts section of `Settings.tsx`: the app side.
 
@@ -57,6 +57,7 @@ Server settings (never `NEXT_PUBLIC_`, never committed; locally in `.env.local`)
 | `CRON_SECRET` | A long random string the timer sends as `Authorization: Bearer <secret>` |
 | `VAPID_SUBJECT` (optional) | A URL, not an email; defaults to the site |
 | `ALERTS_BETA=1` (optional) | Soak mode: alerts show only in browsers that opened `/?alerts=beta` once, or where the credits line at the bottom of Settings was tapped five times (for the iPhone home-screen app). Remove it to release to everyone |
+| `ADMIN_SECRET` | A second long random string, only for `?pause=1` and `?pause=0`. Never give it to the timer service |
 | `ALERTS_PAUSED=1` (optional) | Also stops sending, but needs a redeploy; prefer `?pause=1` |
 
 With any of the first three groups missing, the app shows no alert UI at all.

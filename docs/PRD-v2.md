@@ -129,7 +129,7 @@ Not stored: email, account, device details, location history, or anything from o
 | Scheduler cost or plan limits | Cache forecasts per rounded place; start with a free scheduler; revisit if usage grows |
 
 ## Rollout safeguards (proposed, because alerts go to everyone at once)
-- **Kill switch:** a flag kept in Redis and set by calling the scheduler with `?pause=1` (and `?pause=0` to resume), so it takes effect on the next run with no deploy. (A plain environment variable would need a redeploy.)
+- **Kill switch:** a flag kept in Redis and set by calling the scheduler with `?pause=1` (and `?pause=0` to resume) using a separate admin secret the timer service never sees, so it takes effect on the next run with no deploy. (A plain environment variable would need a redeploy.)
 - **Send cap:** a hard limit on alerts per user per day (two) and per run, so a bug cannot flood anyone.
 - **Natural ramp:** the opt-in card only appears after a user's first real warning, so the audience grows gradually even with a full launch.
 - **Own-device soak:** before release, the team's own phones run on real alerts for several days.

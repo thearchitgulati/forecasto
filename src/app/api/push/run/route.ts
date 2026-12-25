@@ -6,14 +6,13 @@ import { sendPush } from "@/lib/server/push";
 import { allRecords, commandCount, deleteRecord, isPaused, markSent, setPaused, storeConfigured } from "@/lib/server/store";
 import { buildAlert, tripsDue, type AlertRecord } from "@/lib/alerts";
 
-// The scheduler. An outside timer calls this every 5 minutes with the shared secret.
+// The scheduler. An outside timer calls this every 10 minutes with the shared secret.
 // It looks for devices whose trip alert is due, checks the forecast once per place, and sends only when it matters.
 
 const MAX_SENDS_PER_RUN = 200; // a bug must not be able to flood anyone
 const PREFILTER_SLACK_MIN = 90; // the stored UTC offset can be an hour out around a clock change
 
-function authorised(req: Request): boolean {
-  const secret = process.env.CRON_SECRET;
+function authorised(req: Request, secret: string | undefined): boolean {
   const given = req.headers.get("authorization") ?? "";
   if (!secret || secret.length < 16) return false;
   const a = Buffer.from(given);
@@ -22,12 +21,13 @@ function authorised(req: Request): boolean {
 }
 
 async function run(req: Request) {
-  if (!authorised(req)) return json({ error: "Unauthorised" }, 401);
+  const url = new URL(req.url);
+  const pause = url.searchParams.get("pause");
+  // Pausing needs its own secret: the timer service holds CRON_SECRET and must not be able to switch alerts off.
+  if (!authorised(req, pause === null ? process.env.CRON_SECRET : process.env.ADMIN_SECRET)) return json({ error: "Unauthorised" }, 401);
   if (!storeConfigured()) return json({ error: "Alerts are not available" }, 503);
 
-  const url = new URL(req.url);
   // The kill switch: ?pause=1 stops all sending, ?pause=0 resumes. It is stored, so it needs no deploy.
-  const pause = url.searchParams.get("pause");
   if (pause === "1" || pause === "0") {
     await setPaused(pause === "1");
     return json({ paused: pause === "1" });
@@ -84,7 +84,8 @@ async function run(req: Request) {
       }
     }
   }
-  return json({ ...tally, commands: commandCount() });
+  // A failed forecast or send answers with an error, so the timer service can flag it. The next run retries.
+  return json({ ...tally, commands: commandCount() }, tally.failed ? 502 : 200);
 }
 
 export const GET = run;
