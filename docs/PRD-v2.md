@@ -106,7 +106,7 @@ Not stored: email, account, device details, location history, or anything from o
 6. **Analytics**: new allow-listed events (below).
 
 ### Constraints to check before committing
-- **Scheduling. Decided: GitHub Actions now, Vercel Pro later.** Vercel Hobby cron jobs run at most once a day. A workflow calls the secret-protected endpoint every 10 minutes. It is free only while the repository is public; a private repository would exhaust the free allowance. Scheduled runs can start late, and GitHub switches schedules off after 60 days without repository activity. Watch the run history during the soak and move to Vercel Pro if runs are too late or unreliable.
+- **Scheduling. Decided: cron-job.org now, Vercel Pro later.** Vercel Hobby cron jobs run at most once a day. A free cron-job.org job calls the secret-protected endpoint every 10 minutes. GitHub Actions was tried first and dropped (2026-12-26): its scheduled runs came hours apart. Watch the job history during the soak and move to Vercel Pro if the free timer proves unreliable.
 - **Forgiving timing.** An alert stays due from its target time until the trip starts, so a late or missed run delays it instead of losing it. The "last alert sent" record makes this safe.
 - **Endpoint protection.** The scheduler endpoint requires a secret in a header, kept in server environment variables only, never in the repo and never sent to the browser.
 - **iPhone:** web push only works from the installed home-screen app on iOS 16.4 or later. Part of the audience will not be reachable until they install.
@@ -154,7 +154,7 @@ Not stored: email, account, device details, location history, or anything from o
 - Rollout: everyone at once, with a kill switch and send caps.
 - Name: alerts address the user by first name, switchable off.
 - Defaults: leave and return alerts both on, each can be switched off separately.
-- Scheduler: GitHub Actions every 10 minutes (changed 2026-12-24; free while the repo is public, runs can be late), Vercel Pro later if alerts take off or it proves unreliable.
+- Scheduler: cron-job.org every 10 minutes (changed 2026-12-26, after GitHub Actions ran hours late), Vercel Pro later if alerts take off or it proves unreliable.
 
 ## Open questions
 1. ~~Scheduler: free or paid?~~ Decided: free external scheduler now, Vercel Pro later. Still to pick: which free scheduler, in the spike.

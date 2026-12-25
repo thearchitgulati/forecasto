@@ -44,7 +44,7 @@ How it fits together:
 - `src/lib/alerts.ts`: pure logic. When is an alert due, and what does it say. Reuses the engine and the trip verdict, so alerts match the app.
 - `src/lib/server/store.ts`: records in Upstash Redis over REST (in memory in development; alerts switch off in production without Upstash).
 - `src/lib/server/push.ts`: Web Push with VAPID.
-- `src/app/api/push/`: `key`, `subscribe`, `unsubscribe`, and `run` (the scheduler, called every 5 minutes by `.github/workflows/alerts-timer.yml` with a secret; `?pause=1` and `?pause=0` are the kill switch).
+- `src/app/api/push/`: `key`, `subscribe`, `unsubscribe`, and `run` (the scheduler, called every 10 minutes by a [cron-job.org](https://cron-job.org) job that sends the secret; `?pause=1` and `?pause=0` are the kill switch).
 - `public/sw.js`: shows the notification and handles taps and the Useful / Not useful buttons.
 - `src/components/useAlerts.ts`, `AlertsCard.tsx`, and the Alerts section of `Settings.tsx`: the app side.
 
