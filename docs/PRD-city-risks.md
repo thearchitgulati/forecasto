@@ -59,3 +59,45 @@ All five launch countries from the start. **Decided** Proposed first set (18):
 
 ## Out of scope for now
 Notifications about seasonal risks, cities outside the list, notes for highways or neighbourhoods, live traffic or accident data.
+
+## Phase 2: US, Canada, UK and Australia
+
+Status: **planned, not built.**
+
+### Decisions
+- Add snow, ice, extreme cold and UV as risk types. **Decided**
+- Snow and ice lead the main advice and alerts, not only the city card. **Decided**
+- Bushfire and wildfire danger are left out for now; smoke shows through the air quality reading. **Decided**
+- Unchanged: official sources only, and nothing shows unless the live forecast has the risk.
+
+### Live triggers (proposed)
+| Risk | Shows when the next 24 hours have |
+|---|---|
+| Snow | Snow or snow-shower weather codes |
+| Ice | Freezing rain or drizzle, or temperature at or below 0°C with rain or snow in the hours before |
+| Extreme cold | Feels-like below a per-country level, to be taken from each weather service |
+| UV | UV index 8 or more |
+
+The app reads forecast data only, not road conditions, so wording must say "may be icy", never that a road is icy.
+
+### Order (proposed)
+| Step | What | Why |
+|---|---|---|
+| 1 | Snow and ice in advice, alerts and trip labels | Protects everyone in these countries at once; it's winter now |
+| 2 | City cards: New York, Chicago, Toronto, Montreal | Heaviest winter risk |
+| 3 | City cards: Los Angeles, Houston, Vancouver, London, Manchester | |
+| 4 | City cards: Sydney, Melbourne, Brisbane, with heat and UV | Summer there now, so could move earlier |
+
+### Official sources to allow
+| Country | Domains |
+|---|---|
+| US | weather.gov and other .gov |
+| Canada | canada.ca, gc.ca and provincial or city government sites |
+| UK | metoffice.gov.uk and other .gov.uk, nhs.uk |
+| Australia | bom.gov.au and other .gov.au |
+
+City government sites outside these are added by name, as was done for Kolkata.
+
+### To check during the build
+- Whether each weather service's site allows its pages to be fetched and quoted.
+- Past-hour data for the icy-road rule: today the app holds only forecasts from midnight.
