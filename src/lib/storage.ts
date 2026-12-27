@@ -18,6 +18,7 @@ const K = {
   lastOpen: "fc.lastOpen",
   alerts: "fc.alerts",
   beta: "fc.alertsBeta",
+  cardSeen: "fc.alertsCardSeen",
 };
 
 export type AlertPrefs = {
@@ -86,6 +87,8 @@ export const store = {
   /** Opt-in to alerts while they are in soak mode: open the app once at /?alerts=beta. */
   getBeta: () => read<boolean>(K.beta) === true,
   setBeta: () => write(K.beta, true),
+  getCardSeen: () => read<boolean>(K.cardSeen) === true,
+  setCardSeen: () => write(K.cardSeen, true),
   getAlerts: (): AlertPrefs => ({ ...DEFAULT_ALERTS, ...(read<Partial<AlertPrefs>>(K.alerts) ?? {}) }),
   setAlerts: (a: AlertPrefs) => write(K.alerts, a),
 

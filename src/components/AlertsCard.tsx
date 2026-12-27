@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { Prefs } from "@/lib/types";
 import { fmtTime } from "@/lib/format";
 import { track } from "@/lib/analytics";
+import { store } from "@/lib/storage";
 import type { AlertsApi } from "./useAlerts";
 
 /** The opt-in card, shown under a real warning. On iPhone in Safari it explains the home-screen step first. */
@@ -12,6 +13,9 @@ export function AlertsCard({ al, prefs, h12 }: { al: AlertsApi; prefs: Prefs; h1
   const needsInstall = al.avail === "needs-install";
 
   useEffect(() => {
+    // Once per device, so the opt-in rate counts people rather than visits.
+    if (store.getCardSeen()) return;
+    store.setCardSeen();
     track("alerts_card_shown", { platform: needsInstall ? "ios-browser" : "ready" });
   }, [needsInstall]);
 

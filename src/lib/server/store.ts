@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import type { AlertRecord, Trip } from "../alerts";
+import type { Count } from "../stats";
 
 // Alert records live in Upstash Redis (REST API, no SDK). Keys: `sub:<id>` per device and the set `subs` of all ids.
 // A scheduler run costs two commands (SMEMBERS + MGET) however many users there are, plus one SET per alert sent.
@@ -53,6 +54,14 @@ function memory(): Backend {
           case "SET":
             m.kv.set(key, String(rest[0]));
             return "OK";
+          case "HINCRBY": {
+            const h = JSON.parse(m.kv.get(key) ?? "{}") as Record<string, number>;
+            h[String(rest[0])] = (h[String(rest[0])] ?? 0) + Number(rest[1]);
+            m.kv.set(key, JSON.stringify(h));
+            return h[String(rest[0])];
+          }
+          case "HGETALL":
+            return Object.entries(JSON.parse(m.kv.get(key) ?? "{}") as Record<string, number>).flat();
           case "DEL":
             return m.kv.delete(key) ? 1 : 0;
           case "SADD":
@@ -155,4 +164,28 @@ export async function setPaused(on: boolean): Promise<void> {
   const b = backend();
   if (!b) throw new Error("store not configured");
   await b.run([on ? ["SET", "paused", "1"] : ["DEL", "paused"]]);
+}
+
+const dayKey = (ms: number) => `stats:${new Date(ms).toISOString().slice(0, 10)}`;
+
+/** Adds to today's total. Counting must never break the thing being counted, so failures are swallowed. */
+export async function bump(count: Count, by = 1): Promise<void> {
+  try {
+    await backend()?.run([["HINCRBY", dayKey(Date.now()), count, by]]);
+  } catch {
+    /* a missed count is acceptable */
+  }
+}
+
+/** Totals for the last `days` days (UTC), newest first. */
+export async function readStats(days: number): Promise<{ date: string; counts: Record<string, number> }[]> {
+  const b = backend();
+  if (!b) throw new Error("store not configured");
+  const keys = Array.from({ length: days }, (_, i) => dayKey(Date.now() - i * 86400_000));
+  const rows = (await b.run(keys.map((k) => ["HGETALL", k] as Cmd))) as (string | number)[][];
+  return keys.map((k, i) => {
+    const counts: Record<string, number> = {};
+    for (let j = 0; j + 1 < rows[i].length; j += 2) counts[String(rows[i][j])] = Number(rows[i][j + 1]);
+    return { date: k.slice(6), counts };
+  });
 }

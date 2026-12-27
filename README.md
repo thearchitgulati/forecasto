@@ -63,3 +63,9 @@ Server settings (never `NEXT_PUBLIC_`, never committed; locally in `.env.local`)
 With any of the first three groups missing, the app shows no alert UI at all.
 
 Try it locally: run the app, then call `/api/push/run?now=2026-12-23T07:35:00Z` with the secret to simulate a time (development only).
+
+Daily totals (alerts offered, turned on, sent, opened, rated) are kept in Upstash as numbers only. Read them with the admin secret:
+
+```bash
+curl -H "Authorization: Bearer $ADMIN_SECRET" "https://forecasto-three.vercel.app/api/push/stats?days=14"
+```

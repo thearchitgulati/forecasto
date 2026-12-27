@@ -1,9 +1,9 @@
-import { timingSafeEqual } from "node:crypto";
+import { hasSecret } from "@/lib/server/auth";
 import { json } from "@/lib/server/guard";
 import { cached } from "@/lib/server/guard";
 import { fetchWeather } from "@/lib/server/openmeteo";
 import { sendPush } from "@/lib/server/push";
-import { allRecords, commandCount, deleteRecord, isPaused, markSent, setPaused, storeConfigured } from "@/lib/server/store";
+import { allRecords, bump, commandCount, deleteRecord, isPaused, markSent, setPaused, storeConfigured } from "@/lib/server/store";
 import { buildAlert, tripsDue, type AlertRecord } from "@/lib/alerts";
 
 // The scheduler. An outside timer calls this every 10 minutes with the shared secret.
@@ -12,19 +12,11 @@ import { buildAlert, tripsDue, type AlertRecord } from "@/lib/alerts";
 const MAX_SENDS_PER_RUN = 200; // a bug must not be able to flood anyone
 const PREFILTER_SLACK_MIN = 90; // the stored UTC offset can be an hour out around a clock change
 
-function authorised(req: Request, secret: string | undefined): boolean {
-  const given = req.headers.get("authorization") ?? "";
-  if (!secret || secret.length < 16) return false;
-  const a = Buffer.from(given);
-  const b = Buffer.from(`Bearer ${secret}`);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
 async function run(req: Request) {
   const url = new URL(req.url);
   const pause = url.searchParams.get("pause");
   // Pausing needs its own secret: the timer service holds CRON_SECRET and must not be able to switch alerts off.
-  if (!authorised(req, pause === null ? process.env.CRON_SECRET : process.env.ADMIN_SECRET)) return json({ error: "Unauthorised" }, 401);
+  if (!hasSecret(req, pause === null ? process.env.CRON_SECRET : process.env.ADMIN_SECRET)) return json({ error: "Unauthorised" }, 401);
   if (!storeConfigured()) return json({ error: "Alerts are not available" }, 503);
 
   // The kill switch: ?pause=1 stops all sending, ?pause=0 resumes. It is stored, so it needs no deploy.
@@ -84,6 +76,7 @@ async function run(req: Request) {
       }
     }
   }
+  if (tally.sent) await bump("sent", tally.sent);
   // A failed forecast or send answers with an error, so the timer service can flag it. The next run retries.
   return json({ ...tally, commands: commandCount() }, tally.failed ? 502 : 200);
 }

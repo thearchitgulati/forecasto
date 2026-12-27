@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const store = vi.hoisted(() => ({
   allRecords: vi.fn(),
+  bump: vi.fn(),
   commandCount: vi.fn(() => 0),
   deleteRecord: vi.fn(),
   isPaused: vi.fn(async () => false),
@@ -53,6 +54,7 @@ describe("scheduler endpoint", () => {
   it("answers 200 when the send works and 502 when it fails", async () => {
     sendPush.mockResolvedValue("sent");
     expect((await call(CRON)).status).toBe(200);
+    expect(store.bump).toHaveBeenCalledWith("sent", 1);
     sendPush.mockResolvedValue("failed");
     const res = await call(CRON);
     expect(res.status).toBe(502);
