@@ -1459,6 +1459,11 @@ a {
   color: #a9520f;
 }
 
+.trip__chip--fog {
+  background: rgba(90, 96, 110, 0.2);
+  color: #3f4654;
+}
+
 .trip__chip--wind {
   background: rgba(155, 77, 202, 0.18);
   color: #7a3aa3;

@@ -3,6 +3,7 @@
 
 import type { Hour, Mode, Prefs, Priority, Recommendation, Units, Weather } from "./types";
 import { thresholdsFor, type Thresholds } from "./regions";
+import { fmtVisibility, fogLevel } from "./fog";
 import { fmtTemp, fmtTime, fmtWind, localStamp, minutesOf, nowStamp, stampToLocal, dayOfWeek } from "./format";
 
 export const DEFAULT_PREFS: Prefs = {
@@ -50,7 +51,50 @@ const plusHour = (t: string) => stampToLocal(localStamp(t) + 60);
 /** The other way to travel, from the user's own modes. */
 const altMode = (c: Ctx) => (c.modes.has("transit") || !c.modes.has("car") ? "metro" : "car");
 
+/**
+ * On a commute day, when a problem at leaving time is forecast to be over within three hours:
+ * a sentence suggesting the later time. Empty when waiting would not help.
+ */
+function waitTip(c: Ctx, bad: (h: Hour) => boolean): string {
+  if (!c.morning.length || !c.ret.length) return "";
+  const leaveHour = Math.floor(c.leaveStamp / 60) * 60;
+  const upcoming = c.hours.filter((h) => localStamp(h.time) >= leaveHour && localStamp(h.time) <= leaveHour + 240);
+  if (!upcoming.length || !bad(upcoming[0])) return "";
+  // Clear for that hour and the next, so it isn't just a short gap.
+  const i = upcoming.findIndex((h, k) => k > 0 && k <= 3 && !bad(h) && (!upcoming[k + 1] || !bad(upcoming[k + 1])));
+  return i > 0 ? ` If you can go later, it should clear by ${time(c, upcoming[i])}.` : "";
+}
+
+/** What to do about poor visibility, for the most exposed way the user travels. */
+const fogAdvice = (c: Ctx) =>
+  c.modes.has("car")
+    ? "Allow extra time, drive slowly with low beams and keep your distance."
+    : c.modes.has("bike")
+      ? "Use lights and reflective gear, or travel another way."
+      : c.modes.has("walk")
+        ? "Cross roads with extra care; drivers may not see you."
+        : "Allow extra time; services may be delayed.";
+
 export const SCENARIOS: Scenario[] = [
+  {
+    id: "F1",
+    priority: 0,
+    modes: "all",
+    run: (c) => {
+      const foggy = both(c).filter((h) => fogLevel(h));
+      const worst = minBy(foggy, (h) => h.visibility);
+      if (!worst) return null;
+      const dense = fogLevel(worst) === "dense";
+      // A fog code can come with a higher visibility figure: don't quote a number that doesn't sound like fog.
+      const seen = worst.visibility < 1000 ? `Visibility may drop to about ${fmtVisibility(worst.visibility, c.units)}` : "Fog is expected";
+      return {
+        headline: dense ? "Go slow in fog." : "Fog on your way.",
+        emphasis: dense ? "fog." : "Fog",
+        detail: `${seen} around ${time(c, worst)}. ${fogAdvice(c)}${waitTip(c, (h) => fogLevel(h) !== null)}`,
+        footer: worst.visibility < 1000 ? { label: "Visibility", value: fmtVisibility(worst.visibility, c.units) } : { label: "Fog around", value: time(c, worst) },
+      };
+    },
+  },
   {
     id: "R1",
     priority: 1,
@@ -63,7 +107,7 @@ export const SCENARIOS: Scenario[] = [
       return {
         headline: `Take the ${alt} today.`,
         emphasis: alt,
-        detail: `Rain is likely ${time(c, wet[0])}–${time(c, plusHour(wet[wet.length - 1].time))} (${chance}%). Take the ${alt} today.`,
+        detail: `Rain is likely ${time(c, wet[0])}–${time(c, plusHour(wet[wet.length - 1].time))} (${chance}%). Take the ${alt} today.${waitTip(c, (h) => h.pop >= 50)}`,
         footer: { label: "Rain starts", value: time(c, wet[0]) },
       };
     },
@@ -78,7 +122,7 @@ export const SCENARIOS: Scenario[] = [
       return {
         headline: "Leave 10 minutes early.",
         emphasis: "early",
-        detail: `Rain ${time(c, wet[0])}–${time(c, plusHour(wet[wet.length - 1].time))} usually slows traffic. Leave 10 minutes early.`,
+        detail: `Rain ${time(c, wet[0])}–${time(c, plusHour(wet[wet.length - 1].time))} usually slows traffic. Leave 10 minutes early.${waitTip(c, (h) => h.pop >= 50)}`,
         footer: { label: "Rain from", value: time(c, wet[0]) },
       };
     },

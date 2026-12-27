@@ -74,6 +74,7 @@ function TripsInfo({
   const labels: { name: string; color: string; when: string }[] = [
     { name: "Looks fine", color: "#3DBE6B", when: "Nothing in the forecast that should change your plans." },
     { name: "Rain likely", color: "#3B6FD1", when: "A 40% or higher chance of rain (or snow) that hour." },
+    { name: "Foggy", color: "#6B7280", when: "Visibility under 1 km (about half a mile). Dense fog is under 200 m." },
     { name: "Gusty", color: "#9B4DCA", when: `Gusts of ${fmtWind(50, units)} or more.` },
     ...(t
       ? [

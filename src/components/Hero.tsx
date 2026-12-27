@@ -45,7 +45,7 @@ function allClear(w: Weather, result: EngineResult, units: Units): Statement {
     sun: [`Clear skies ${when}. Enjoy it.`, "Clear"],
     "partly-day": [`An easy day ${when}.`, "easy"],
     cloud: [`Grey, but nothing to plan around.`, "Grey"],
-    fog: [`Misty, but nothing to plan around.`, "Misty"],
+    fog: [`Some fog about, but your trips look clear.`, "clear"],
     drizzle: [`Damp, but your trips look fine.`, "fine"],
     rain: [`Showers about, but your trips look fine.`, "fine"],
     snow: [`Snowy, but your trips look fine.`, "fine"],
