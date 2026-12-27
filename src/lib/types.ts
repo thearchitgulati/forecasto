@@ -10,7 +10,7 @@ export type Hour = {
   code: number; // WMO weather code
   gust: number; // km/h
   uv: number;
-  visibility: number; // m
+  visibility: number | null; // m; null when the forecast has no figure
   isDay: boolean;
   aqi: number | null; // US EPA scale, shown as "AQI"
 };

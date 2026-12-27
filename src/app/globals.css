@@ -2299,3 +2299,9 @@ a {
 .is-hidden .float {
   animation-play-state: paused !important;
 }
+
+@media (max-width: 599px) {
+  .tiles > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}

@@ -1,10 +1,11 @@
 "use client";
 import type { Units, Weather } from "@/lib/types";
 import { AQI_BANDS, fmtDay, fmtTemp, fmtTime, fmtWind, minutesOf, nowStamp } from "@/lib/format";
+import { fmtVisibility, visibilityNow } from "@/lib/fog";
 import { InfoSheet, ScaleBar, type InfoBand } from "./InfoSheet";
 import { Sheet } from "./Sheet";
 
-export type Detail = "feels" | "humidity" | "wind" | "uv" | "aqi" | "sun";
+export type Detail = "feels" | "humidity" | "wind" | "uv" | "aqi" | "visibility" | "sun";
 
 const SOURCE = "Forecast data from Open-Meteo.";
 
@@ -64,6 +65,29 @@ function humiditySheet(w: Weather, onClose: () => void) {
       bands={bands}
       scale={{ min: 0, max: 100, ticks: [0, 50, 100].map((at) => ({ at, label: `${at}%` })) }}
       intro="Relative humidity is how close the air is to holding all the water vapour it can. It matters most in heat, because humid air stops sweat from cooling you down."
+      source={SOURCE}
+      onClose={onClose}
+    />
+  );
+}
+
+function visibilitySheet(w: Weather, units: Units, onClose: () => void) {
+  const v = visibilityNow(w);
+  const d = (m: number) => fmtVisibility(m, units);
+  const bands: InfoBand[] = [
+    { name: "Dense fog", color: "#4B5263", from: 0, range: `Under ${d(200)}`, advice: "Hard to see ahead. Put off the drive if you can; if not, go slowly with low beams." },
+    { name: "Fog", color: "#6B7280", from: 200, range: `${d(200)} to ${d(1000)}`, advice: "Allow extra time, keep your distance and use low beams." },
+    { name: "Hazy", color: "#B9A27A", from: 1000, range: `${d(1000)} to ${d(5000)}`, advice: "Far things look faded. Stay alert on fast roads." },
+    { name: "Clear", color: "#5FBF80", from: 5000, range: `${d(5000)} and more`, advice: "Nothing to plan around." },
+  ];
+  return (
+    <InfoSheet
+      title="Visibility"
+      value={v === null ? "Not available" : d(v)}
+      raw={v ?? 10000}
+      bands={bands}
+      scale={{ min: 0, max: 10000, ticks: [0, 5000, 10000].map((at) => ({ at, label: at ? d(at) : "0" })) }}
+      intro="Visibility is how far you can see clearly. Fog, haze, smoke and heavy rain lower it. It is a forecast figure and can differ from one road to the next."
       source={SOURCE}
       onClose={onClose}
     />
@@ -246,6 +270,8 @@ export function DetailSheet({ which, w, units, h12, onClose }: { which: Detail; 
       return windSheet(w, units, onClose);
     case "uv":
       return uvSheet(w, onClose);
+    case "visibility":
+      return visibilitySheet(w, units, onClose);
     case "aqi":
       return aqiSheet(w, onClose);
     case "sun":

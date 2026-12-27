@@ -82,16 +82,17 @@ export const SCENARIOS: Scenario[] = [
     modes: "all",
     run: (c) => {
       const foggy = both(c).filter((h) => fogLevel(h));
-      const worst = minBy(foggy, (h) => h.visibility);
+      const worst = minBy(foggy, (h) => h.visibility ?? Infinity);
       if (!worst) return null;
       const dense = fogLevel(worst) === "dense";
       // A fog code can come with a higher visibility figure: don't quote a number that doesn't sound like fog.
-      const seen = worst.visibility < 1000 ? `Visibility may drop to about ${fmtVisibility(worst.visibility, c.units)}` : "Fog is expected";
+      const low = worst.visibility !== null && worst.visibility < 1000 ? fmtVisibility(worst.visibility, c.units) : null;
+      const seen = low ? `Visibility may drop to about ${low}` : "Fog is expected";
       return {
         headline: dense ? "Go slow in fog." : "Fog on your way.",
         emphasis: dense ? "fog." : "Fog",
         detail: `${seen} around ${time(c, worst)}. ${fogAdvice(c)}${waitTip(c, (h) => fogLevel(h) !== null)}`,
-        footer: worst.visibility < 1000 ? { label: "Visibility", value: fmtVisibility(worst.visibility, c.units) } : { label: "Fog around", value: time(c, worst) },
+        footer: low ? { label: "Visibility", value: low } : { label: "Fog around", value: time(c, worst) },
       };
     },
   },

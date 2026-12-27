@@ -1,4 +1,5 @@
 "use client";
+import { fmtVisibility, visibilityNow } from "@/lib/fog";
 import type { Units, Weather } from "@/lib/types";
 import { aqiLabel, fmtDay, fmtTemp, fmtTime, fmtWind, localStamp, nowStamp, stampToLocal, toTemp, uvLabel } from "@/lib/format";
 import { useEffect, useRef, useState } from "react";
@@ -243,6 +244,7 @@ export function Tiles({ w, units, h12 }: { w: Weather; units: Units; h12: boolea
   const c = w.current;
   const today = w.daily[0];
   const uv = c.uv ?? today?.uvMax ?? 0;
+  const vis = visibilityNow(w);
   const [open, setOpen] = useState<Detail | null>(null);
   const info = (which: Detail, what: string) => ({
     onInfo: () => {
@@ -269,6 +271,13 @@ export function Tiles({ w, units, h12 }: { w: Weather; units: Units; h12: boolea
           sub={c.aqi !== null ? `AQI · ${aqiLabel(c.aqi)}` : "Not available"}
           icon="M4 10h10a3 3 0 1 0-3-3M4 14h14a3 3 0 1 1-3 3M4 18h6"
           {...info("aqi", "the air quality index")}
+        />
+        <Tile
+          label="Visibility"
+          value={vis !== null ? fmtVisibility(vis, units) : "—"}
+          sub={vis === null ? "Not available" : vis < 200 ? "Dense fog" : vis < 1000 ? "Fog" : vis < 5000 ? "Hazy" : "Clear"}
+          icon="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"
+          {...info("visibility", "visibility")}
         />
         {today && (
           <Tile

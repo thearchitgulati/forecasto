@@ -25,3 +25,10 @@ describe("fog", () => {
     expect(fmtVisibility(120, { temp: "f", wind: "mph" })).toBe("400 ft");
   });
 });
+
+describe("missing visibility", () => {
+  it("is not read as clear or as fog", () => {
+    expect(fogLevel(hour({ visibility: null }))).toBeNull();
+    expect(fogLevel(hour({ visibility: null, code: 45 }))).toBe("fog");
+  });
+});

@@ -112,7 +112,7 @@ export async function fetchWeather(lat: number, lon: number): Promise<Weather> {
     code: n(f.hourly.weather_code[i]),
     gust: n(f.hourly.wind_gusts_10m[i]),
     uv: n(f.hourly.uv_index[i]),
-    visibility: n(f.hourly.visibility[i], 10000),
+    visibility: f.hourly.visibility[i] ?? null, // never assume it is clear
     isDay: n(f.hourly.is_day[i], 1) === 1,
     aqi: aqiByTime.get(time) ?? null,
   }));
