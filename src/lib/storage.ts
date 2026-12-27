@@ -13,6 +13,7 @@ const K = {
   units: "fc.units",
   onboarded: "fc.onboarded",
   weather: "fc.weather",
+  season: "fc.seasonHidden",
   installSnooze: "fc.installSnooze",
   anon: "fc.anon",
   lastOpen: "fc.lastOpen",
@@ -79,6 +80,10 @@ export const store = {
     return w && w.key === `${place.lat},${place.lon}` ? w.data : null;
   },
   setWeather: (place: Place, data: Weather) => write(K.weather, { key: `${place.lat},${place.lon}`, data }),
+
+  /** A dismissed local-advice card stays away for a week. */
+  isSeasonDismissed: (key: string) => Date.now() - (read<Record<string, number>>(K.season)?.[key] ?? 0) < 7 * 86400_000,
+  dismissSeason: (key: string) => write(K.season, { ...read<Record<string, number>>(K.season), [key]: Date.now() }),
 
   installSnoozedUntil: () => read<number>(K.installSnooze) ?? 0,
   snoozeInstall: (days = 7) => write(K.installSnooze, Date.now() + days * 86400_000),

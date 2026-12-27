@@ -15,6 +15,7 @@ import { BrandLockup } from "./BrandMark";
 import { TimeAgo } from "./TimeAgo";
 import { AlertRating, AlertsCard } from "./AlertsCard";
 import { useAlerts } from "./useAlerts";
+import { SeasonCard } from "./SeasonCard";
 import { Daily, Hourly, RainTimeline, Tiles } from "./Forecast";
 import { Settings } from "./Settings";
 import { PlaceSheet } from "./PlaceSheet";
@@ -230,6 +231,7 @@ function Main({ boot }: { boot: Boot }) {
               </div>
             )}
             {al.offer && !!result?.recommendations.length && <AlertsCard al={al} prefs={prefs} h12={h12} />}
+            <SeasonCard place={place} weather={weather} />
             <RainTimeline w={weather} h12={h12} />
             <Hourly w={weather} units={units} h12={h12} dark={isDarkSky(sky)} />
             <div className="stack">

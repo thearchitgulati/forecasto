@@ -2,17 +2,20 @@
 
 Status: **draft for review. Nothing here is built.** Items marked **Decided** came from the planning conversation; everything else is a proposal.
 
+## Principle
+**Every warning, alert and summary comes from current conditions. Past data and research only help explain trends and word the advice; they never trigger anything.** **Decided**
+
 ## Why
 Weather apps report today's numbers. They don't say what a place is known for at this time of year, such as fog on Delhi's highways around New Year. Forecasto should: "weather that's relevant to you".
 
 The forecast alone misses some of this. Past model data for Delhi showed **no foggy days** in January 2023 or 2025, so local risks can't be worked out from weather data and have to be researched.
 
 ## What the user sees
-- A **"This season in Delhi"** card on the home screen, below the advice. **Decided**
+- A **"Good to know in Delhi"** card on the home screen, only when the next 24 hours of forecast show that risk. **Decided**
 - Up to two risks, most dangerous first: what to expect, when in the day, and what to do ("go after 10 AM", "avoid underpasses after heavy rain").
-- Labelled "Typical for this time of year", never presented as today's forecast.
+- It adds local context to a live condition. No live condition, no card.
 - A link to the official source for each.
-- Dismissible for the rest of that season. No card when there is nothing to say or the city isn't covered.
+- Dismissible for a week. No card when there is nothing to say or the city isn't covered.
 - No new notifications. **Decided**
 
 ## Which cities

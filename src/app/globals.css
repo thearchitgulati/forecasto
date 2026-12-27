@@ -1298,6 +1298,32 @@ a {
   color: #b3261e;
 }
 
+.season__note {
+  margin: 4px 0 0;
+  font-size: 0.8125rem;
+  opacity: 0.7;
+}
+
+.season__list {
+  list-style: none;
+  margin: 14px 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+
+.season__list li {
+  display: grid;
+  gap: 4px;
+}
+
+.season__list a {
+  font-size: 0.8125rem;
+  color: inherit;
+  opacity: 0.7;
+  padding: 4px 0;
+}
+
 .alerts-card__actions {
   display: flex;
   flex-wrap: wrap;
