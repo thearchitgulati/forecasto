@@ -62,7 +62,7 @@ Notifications about seasonal risks, cities outside the list, notes for highways 
 
 ## Phase 2: US, Canada, UK and Australia
 
-Status: **planned, not built.**
+Status: **built on branch `world-cities`, not released.** Cold levels are our own (CA -25, US -18, GB -5, AU 0, IN 5 °C feels-like), not taken from weather services.
 
 ### Decisions
 - Add snow, ice, extreme cold and UV as risk types. **Decided**

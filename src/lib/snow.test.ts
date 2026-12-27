@@ -41,5 +41,6 @@ describe("advice", () => {
     const top = advice([lastNight, hour({ temp: -3, feels: -7 })])[0];
     expect(top.id).toBe("I1");
     expect(top.detail).toContain("may be icy");
+    expect(advice([hour({ code: 73, pop: 90, precip: 1, temp: -3 })]).map((r) => r.id)).not.toContain("S1");
   });
 });

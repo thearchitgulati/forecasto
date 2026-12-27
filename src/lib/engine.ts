@@ -368,6 +368,7 @@ export const SCENARIOS: Scenario[] = [
 
 /** When one scenario matches, these are redundant and dropped. */
 const SUPERSEDES: Record<string, string[]> = {
+  I1: ["S1", "R1", "R2", "R4"], // the same advice twice, or rain tips that miss the real danger
   R1: ["R4"],
   R2: ["R4"],
   C1: ["C3"],

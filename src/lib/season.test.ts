@@ -41,7 +41,7 @@ describe("season risks", () => {
     expect(seasonRisks(SEASON_RISKS, delhi, "2026-12-28", new Set(["fog"])).map((r) => r.risk)).toEqual(["fog"]);
     expect(seasonRisks(SEASON_RISKS, delhi, "2026-12-28", new Set())).toEqual([]);
   });
-  it("covers all six Indian cities", () => {
+  it("has advice for every listed city", () => {
     expect(new Set(SEASON_RISKS.map((e) => e.city))).toEqual(new Set(Object.keys(CITIES)));
   });
   it("every published entry is complete and official", () => {

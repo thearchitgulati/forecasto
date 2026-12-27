@@ -4,8 +4,9 @@
 import type { Weather } from "./types";
 import { fogLevel } from "./fog";
 import { thresholdsFor } from "./regions";
+import { iceRisk, isSnow } from "./snow";
 
-export type RiskKind = "fog" | "heat" | "flood" | "air" | "cyclone" | "storm" | "other";
+export type RiskKind = "ice" | "snow" | "cold" | "fog" | "heat" | "flood" | "air" | "cyclone" | "storm" | "uv" | "other";
 
 export type SeasonRisk = {
   city: string; // a key of CITIES
@@ -25,13 +26,31 @@ export const CITIES: Record<string, { name: string; lat: number; lon: number }> 
   kolkata: { name: "Kolkata", lat: 22.57, lon: 88.36 },
   chennai: { name: "Chennai", lat: 13.08, lon: 80.27 },
   hyderabad: { name: "Hyderabad", lat: 17.39, lon: 78.49 },
+  newyork: { name: "New York", lat: 40.71, lon: -74.01 },
+  chicago: { name: "Chicago", lat: 41.88, lon: -87.63 },
+  losangeles: { name: "Los Angeles", lat: 34.05, lon: -118.24 },
+  houston: { name: "Houston", lat: 29.76, lon: -95.37 },
+  toronto: { name: "Toronto", lat: 43.65, lon: -79.38 },
+  montreal: { name: "Montreal", lat: 45.5, lon: -73.57 },
+  vancouver: { name: "Vancouver", lat: 49.28, lon: -123.12 },
+  london: { name: "London", lat: 51.51, lon: -0.13 },
+  manchester: { name: "Manchester", lat: 53.48, lon: -2.24 },
+  sydney: { name: "Sydney", lat: -33.87, lon: 151.21 },
+  melbourne: { name: "Melbourne", lat: -37.81, lon: 144.96 },
+  brisbane: { name: "Brisbane", lat: -27.47, lon: 153.03 },
 };
 
 const RADIUS_KM = 50;
 const MAX_AGE_DAYS = 456; // about 15 months: an entry nobody has rechecked hides itself
 export const MAX_SHOWN = 2;
 /** Most dangerous first. */
-const ORDER: RiskKind[] = ["cyclone", "flood", "fog", "heat", "storm", "air", "other"];
+const ORDER: RiskKind[] = ["cyclone", "ice", "flood", "fog", "snow", "cold", "heat", "storm", "air", "uv", "other"];
+/** Feels-like °C at or below which local cold advice shows. Our own levels, not a weather service's. */
+const EXTREME_COLD: Record<string, number> = { CA: -25, US: -18, GB: -5, AU: 0, IN: 5 };
+
+const OFFICIAL_SUFFIXES = [".gov", ".gov.in", ".nic.in", ".gov.uk", ".gov.au", ".gc.ca", ".gov.on.ca", ".gouv.qc.ca", ".gov.bc.ca"];
+/** Official bodies whose sites are not on a government suffix. */
+const OFFICIAL_HOSTS = ["www.kmcgov.in", "nychazardmitigation.com", "houstonhealth.org", "canada.ca", "toronto.ca", "montreal.ca", "vancouver.ca", "nhs.uk", "metoffice.gov.uk"];
 
 function km(a: { lat: number; lon: number }, b: { lat: number; lon: number }) {
   const rad = Math.PI / 180;
@@ -48,12 +67,13 @@ export function cityFor(place: { lat: number; lon: number }): string | null {
   return near[0]?.key ?? null;
 }
 
-/** Sources must be government sites. Add a country's official domains when its cities are added. */
+/** Sources must be government or other official public bodies. */
 export function isOfficial(url: string): boolean {
   try {
     const u = new URL(url);
-    // Kolkata Municipal Corporation's official site is not on gov.in.
-    return /(\.gov\.in|\.nic\.in)$/.test(u.hostname) || u.hostname === "www.kmcgov.in";
+    if (u.protocol !== "https:" && u.protocol !== "http:") return false;
+    const host = u.hostname;
+    return OFFICIAL_SUFFIXES.some((x) => host.endsWith(x)) || OFFICIAL_HOSTS.some((h) => host === h || host === `www.${h}` || (!h.startsWith("www.") && host.endsWith(`.${h}`)));
   } catch {
     return false;
   }
@@ -74,6 +94,10 @@ export function liveRisks(w: Weather, countryCode: string, nowStampText: string)
   if (next.some((h) => h.code >= 95)) out.add("storm");
   if (next.some((h) => h.gust >= 60) && rain >= 20) out.add("cyclone");
   if (next.some((h) => (h.aqi ?? 0) >= 151)) out.add("air");
+  if (next.some((h) => isSnow(h))) out.add("snow");
+  if (next.some((h) => iceRisk(h, w.hourly))) out.add("ice");
+  if (next.some((h) => h.feels <= (EXTREME_COLD[countryCode.toUpperCase()] ?? -18))) out.add("cold");
+  if (next.some((h) => h.uv >= 8)) out.add("uv");
   return out; // "other" has no live signal, so it never shows
 }
 
