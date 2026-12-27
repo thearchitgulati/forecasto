@@ -1556,50 +1556,11 @@ a {
 }
 
 /* Rain timeline */
-.rainbars {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(12, 1fr);
-  align-items: end;
-  gap: 5px;
-  height: 120px;
-  margin-top: 16px;
-  padding-bottom: 22px;
-}
-
-.rainbars__col {
-  height: 100%;
-  display: flex;
-  align-items: flex-end;
-}
-
-.rainbars__bar {
-  width: 100%;
-  border-radius: 6px;
-  background: var(--rain-low);
-  transform-origin: bottom;
-  animation: grow 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-
-.rainbars__bar.is-high {
-  background: var(--blue);
-}
 
 @keyframes grow {
   from {
     transform: scaleY(0);
   }
-}
-
-.rainbars__axis {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  font-size: 0.75rem;
-  color: var(--muted);
 }
 
 /* Daily */
@@ -2304,4 +2265,24 @@ a {
   .tiles > :last-child:nth-child(odd) {
     grid-column: 1 / -1;
   }
+}
+
+.coming {
+  list-style: none;
+  display: grid;
+  gap: 14px;
+  padding: 0;
+  margin: 0;
+}
+.coming li {
+  display: grid;
+  gap: 2px;
+}
+.coming li > span {
+  opacity: 0.85;
+  font-size: 0.95rem;
+}
+.coming .coming__when {
+  font-size: 0.85rem;
+  opacity: 0.75;
 }

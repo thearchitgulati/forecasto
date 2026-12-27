@@ -5,6 +5,7 @@ import { evaluate, returnForecast, DEFAULT_PREFS } from "@/lib/engine";
 import { defaultUnits, uses12h } from "@/lib/regions";
 import { isDarkSky, skyKind } from "@/lib/conditions";
 import { fmtTime, nowStamp, stampToLocal } from "@/lib/format";
+import { comingUp } from "@/lib/comingup";
 import { store } from "@/lib/storage";
 import { isStandalone, track } from "@/lib/analytics";
 import { Sky } from "./Sky";
@@ -18,7 +19,7 @@ import { useAlerts } from "./useAlerts";
 import { SeasonCard } from "./SeasonCard";
 import { useWorkForecast } from "./useWorkForecast";
 import { WorkCard } from "./WorkCard";
-import { Daily, Hourly, RainTimeline, Tiles } from "./Forecast";
+import { Daily, Hourly, ComingUp, Tiles } from "./Forecast";
 import { Settings } from "./Settings";
 import { PlaceSheet } from "./PlaceSheet";
 import { InstallPrompt, useInstall } from "./Install";
@@ -167,6 +168,8 @@ function Main({ boot }: { boot: Boot }) {
     [weather, workForecast.data, place, prefs, units.temp, units.wind, h12, tick],
   );
 
+  const coming = weather && place ? comingUp(weather, place.countryCode, units, h12, nowStamp(weather.utcOffsetSeconds)) : [];
+
   // Analytics: one app_open per session, and what the hero showed.
   const opened = useRef(false);
   const lastShown = useRef("");
@@ -218,6 +221,7 @@ function Main({ boot }: { boot: Boot }) {
               units={units}
               name={prefs.name.trim()}
               result={result}
+              coming={coming}
               onPlace={() => setSheet("place")}
               onSettings={() => setSheet("settings")}
               onRefresh={() => {
@@ -240,6 +244,7 @@ function Main({ boot }: { boot: Boot }) {
                 </button>
               </div>
             )}
+            <ComingUp items={coming} />
             {al.offer && !!result?.recommendations.length && <AlertsCard al={al} prefs={prefs} h12={h12} />}
             <SeasonCard place={place} weather={weather} />
             {!work && !workDismissed && !(al.offer && result?.recommendations.length) && (
@@ -251,7 +256,6 @@ function Main({ boot }: { boot: Boot }) {
                 }}
               />
             )}
-            <RainTimeline w={weather} h12={h12} />
             <Hourly w={weather} units={units} h12={h12} dark={isDarkSky(sky)} />
             <div className="stack">
               <Tiles w={weather} units={units} h12={h12} />

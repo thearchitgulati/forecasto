@@ -1,5 +1,5 @@
 "use client";
-import { isSnow } from "@/lib/snow";
+import type { Coming } from "@/lib/comingup";
 import { fmtVisibility, visibilityNow } from "@/lib/fog";
 import type { Units, Weather } from "@/lib/types";
 import { aqiLabel, fmtDay, fmtTemp, fmtTime, fmtWind, localStamp, nowStamp, stampToLocal, toTemp, uvLabel } from "@/lib/format";
@@ -149,41 +149,23 @@ export function Hourly({ w, units, h12, dark = false }: { w: Weather; units: Uni
   );
 }
 
-export function RainTimeline({ w, h12 }: { w: Weather; h12: boolean }) {
-  const hours = upcoming(w, 12);
-  const peak = Math.max(0, ...hours.map((h) => h.pop));
-  const first = hours.find((h) => h.pop >= 40);
-  const snow = hours.some((h) => isSnow(h));
-  const what = snow && (!first || isSnow(first)) ? "snow" : "rain";
-  const What = what === "snow" ? "Snow" : "Rain";
-  const title =
-    peak < 20
-      ? `No ${what} expected in the next 12 hours`
-      : first
-        ? `${What} ${first.pop >= 70 ? "likely" : "possible"} from ${fmtTime(first.time, h12, true)}`
-        : `Low chance of ${what}, up to ${peak}%`;
+/** What's worth knowing in the days ahead. Renders nothing when there is nothing. */
+export function ComingUp({ items }: { items: Coming[] }) {
+  if (!items.length) return null;
   return (
-    <section className="card" aria-labelledby="rain-h">
-      <p className="card__eyebrow">{What}, next 12 hours</p>
-      <h2 id="rain-h" className="card__headline">
-        {title}
+    <section className="card" aria-labelledby="coming-h">
+      <h2 id="coming-h" className="card__title">
+        Coming up
       </h2>
-      {peak >= 20 && (
-        <div className="rainbars" role="img" aria-label={hours.map((h) => `${fmtTime(h.time, h12, true)} ${h.pop}%`).join(", ")}>
-          {hours.map((h) => (
-            <div key={h.time} className="rainbars__col">
-              <div className={`rainbars__bar ${h.pop >= 40 ? "is-high" : ""}`} style={{ height: `${Math.max(4, h.pop)}%` }} />
-            </div>
-          ))}
-          <div className="rainbars__axis">
-            {hours
-              .filter((_, i) => i % 3 === 0)
-              .map((h) => (
-                <span key={h.time}>{fmtTime(h.time, h12, true)}</span>
-              ))}
-          </div>
-        </div>
-      )}
+      <ul className="coming">
+        {items.map((c) => (
+          <li key={c.date}>
+            <span className="coming__when">{c.when}</span>
+            <strong>{c.title}</strong>
+            <span>{c.detail}</span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
