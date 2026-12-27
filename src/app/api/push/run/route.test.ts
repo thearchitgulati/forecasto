@@ -11,7 +11,7 @@ const store = vi.hoisted(() => ({
   storeConfigured: vi.fn(() => true),
 }));
 const sendPush = vi.hoisted(() => vi.fn());
-const alerts = vi.hoisted(() => ({ tripsDue: vi.fn(), buildAlert: vi.fn(() => ({ title: "t" })) }));
+const alerts = vi.hoisted(() => ({ tripsDue: vi.fn(), buildAlert: vi.fn(() => ({ title: "t" })), isStale: vi.fn((): boolean => false) }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/server/store", () => store);
@@ -51,6 +51,13 @@ describe("scheduler endpoint", () => {
   it("cannot be paused at all while no admin secret is set", async () => {
     vi.stubEnv("ADMIN_SECRET", "");
     expect((await call("", "?pause=1")).status).toBe(401);
+  });
+  it("deletes a stale record instead of alerting it", async () => {
+    alerts.isStale.mockReturnValue(true);
+    await call(CRON);
+    expect(store.deleteRecord).toHaveBeenCalledWith("1");
+    expect(sendPush).not.toHaveBeenCalled();
+    alerts.isStale.mockReturnValue(false);
   });
   it("fetches Work's forecast for the trip home only", async () => {
     sendPush.mockResolvedValue("sent");

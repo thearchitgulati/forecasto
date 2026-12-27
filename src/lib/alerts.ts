@@ -3,7 +3,7 @@
 // trip verdict and rules engine, so a notification never disagrees with the home screen.
 
 import { isSnow } from "./snow";
-import type { Mode, Units, Weather } from "./types";
+import type { Mode, Sensitivity, Units, Weather } from "./types";
 import { evaluate, returnForecast } from "./engine";
 import { dayOfWeek, fmtTemp, fmtWind, localStamp, nowStamp, stampToLocal } from "./format";
 import { verdict } from "./verdict";
@@ -20,7 +20,7 @@ export type AlertRecord = {
   sub: PushSub;
   place: { lat: number; lon: number; countryCode: string }; // Home, rounded to about 1 km
   work?: { lat: number; lon: number; countryCode: string }; // used for the trip home, when set
-  prefs: { name: string; modes: Mode[]; leave: string; ret: string; days: number[] };
+  prefs: { name: string; modes: Mode[]; leave: string; ret: string; days: number[]; sensitive?: Sensitivity[] };
   units: Units;
   h12: boolean;
   lead: Lead;
@@ -29,7 +29,15 @@ export type AlertRecord = {
   offset: number; // last known UTC offset of the place, in seconds
   sent: Partial<Record<Trip, string>>; // trip -> local date an alert was last sent
   createdAt: number;
+  seenAt?: number; // last time the app on this device checked in
 };
+
+/** Records nobody has used for this long are deleted: no app open and no alert sent. */
+export const STALE_DAYS = 180;
+export function isStale(r: AlertRecord, nowMs: number): boolean {
+  const lastSent = Math.max(0, ...Object.values(r.sent).map((d) => Date.parse(d!) || 0));
+  return nowMs - Math.max(r.createdAt, r.seenAt ?? 0, lastSent) > STALE_DAYS * 86400_000;
+}
 
 export type AlertMessage = { title: string; body: string; tag: string; url: string; trip: Trip; date: string };
 
@@ -61,7 +69,7 @@ export function buildAlert(w: Weather, r: AlertRecord, trip: Trip, date: string,
   const at = trip === "ret" ? returnForecast(w, work) : w;
   const hour = at.hourly.find((h) => h.time === `${date}T${hm.slice(0, 2)}:00`);
   if (!hour) return null;
-  const v = verdict(hour, r.place.countryCode, at.hourly);
+  const v = verdict(hour, r.place.countryCode, at.hourly, r.prefs.sensitive);
   if (v.tone === "ok") return null;
 
   const name = r.useName ? r.prefs.name.trim() : "";

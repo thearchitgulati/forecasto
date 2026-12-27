@@ -1,6 +1,6 @@
 # Forecasto v3: smarter for your day (PRD)
 
-Status: **release 1 is built on branch `v3-places-rating`, not released.** Items marked **Decided** came from the planning conversation; everything else is a proposal.
+Status: **releases 1 and 2 (activities) are live. Sensitivities, extra scenarios and release 3 are built on `v3-finish`, not released.** Items marked **Decided** came from the planning conversation; everything else is a proposal.
 
 ## Releases
 
@@ -70,3 +70,10 @@ More than two saved places, map picking, live traffic, commute routes, rating ev
 ## Open questions
 1. Should alerts also have a cleanup for records that have not been reachable for a long time?
 2. Should a "No" ask why (too cautious, missed it, wrong timing)? Proposed: not in release 1.
+
+## Release 2 (rest) and release 3, as built
+
+- **Sensitivities:** cold, heat, rain, poor air, chosen in Settings. Warnings start sooner: 5°C earlier for cold and heat, rain from 50%, air from AQI 101. Pollen is left out: the forecast service covers it in Europe only.
+- **Extra scenarios:** thunderstorms, heavy rain, strong winds for drivers and walkers, strong sun. The "38 scenarios" list in the first PRD was never written out, so these are the gaps we could see.
+- **Assistant:** tap-only questions answered from the forecast and the advice rules. No AI, no free typing.
+- **Old alert records:** deleted after 180 days with no app open and no alert sent.

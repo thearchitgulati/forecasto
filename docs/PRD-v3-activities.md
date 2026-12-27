@@ -1,6 +1,6 @@
 # Forecasto v3 release 2: best time for your run, walk or ride (PRD)
 
-Status: **built on branch `v3-activities`, not released.** Items marked **Decided** came from the planning conversation; everything else is a proposal.
+Status: **released on 2026-12-27.** Items marked **Decided** came from the planning conversation; everything else is a proposal.
 
 ## Problem
 People who run, walk a dog or cycle have to read hourly rain, heat, air and wind themselves to choose a time. Forecasto only advises on the commute, so on a day off it has little to say.

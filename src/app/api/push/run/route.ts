@@ -4,7 +4,7 @@ import { cached } from "@/lib/server/guard";
 import { fetchWeather } from "@/lib/server/openmeteo";
 import { sendPush } from "@/lib/server/push";
 import { allRecords, bump, commandCount, deleteRecord, isPaused, markSent, setPaused, storeConfigured } from "@/lib/server/store";
-import { buildAlert, tripsDue, type AlertRecord } from "@/lib/alerts";
+import { buildAlert, isStale, tripsDue, type AlertRecord } from "@/lib/alerts";
 
 // The scheduler. An outside timer calls this every 10 minutes with the shared secret.
 // It looks for devices whose trip alert is due, checks the forecast once per place, and sends only when it matters.
@@ -36,7 +36,10 @@ async function run(req: Request) {
   const asked = process.env.NODE_ENV !== "production" ? Date.parse(url.searchParams.get("now") ?? "") : NaN;
   const now = Number.isFinite(asked) ? asked : Date.now();
 
-  const records = await allRecords();
+  const all = await allRecords();
+  const records = all.filter((r) => !isStale(r, now));
+  // At most a few per run, so a bad clock can't wipe everything at once.
+  for (const r of all.filter((x) => isStale(x, now)).slice(0, 20)) await deleteRecord(r.id);
   const candidates = records.filter((r) => tripsDue(r, now, r.offset, PREFILTER_SLACK_MIN).length > 0);
   const byPlace = new Map<string, AlertRecord[]>();
   for (const r of candidates) {

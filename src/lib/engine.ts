@@ -2,7 +2,7 @@
 // Windows → match → filter by travel mode → rank → top 3.
 
 import type { Hour, Mode, Prefs, Priority, Recommendation, Units, Weather } from "./types";
-import { thresholdsFor, type Thresholds } from "./regions";
+import { thresholdsFor, type Personal } from "./regions";
 import { fmtVisibility, fogLevel } from "./fog";
 import { iceRisk, isSnow } from "./snow";
 import { fmtTemp, fmtTime, fmtWind, localStamp, minutesOf, nowStamp, stampToLocal, dayOfWeek } from "./format";
@@ -26,7 +26,7 @@ export type EngineResult = {
 type Ctx = {
   prefs: Prefs;
   units: Units;
-  t: Thresholds;
+  t: Personal;
   h12: boolean;
   morning: Hour[]; // empty when the morning window has passed
   ret: Hour[]; // empty on non-commute days
@@ -152,11 +152,41 @@ export const SCENARIOS: Scenario[] = [
     },
   },
   {
+    id: "T1",
+    priority: 0,
+    modes: "all",
+    run: (c) => {
+      const first = both(c).find((h) => h.code >= 95);
+      if (!first) return null;
+      return {
+        headline: "Storms on your way.",
+        emphasis: "Storms",
+        detail: `Thunderstorms are forecast around ${time(c, first)}. If you can, stay indoors until they pass.${waitTip(c, (h) => h.code >= 95)}`,
+        footer: { label: "Storms around", value: time(c, first) },
+      };
+    },
+  },
+  {
+    id: "R5",
+    priority: 1,
+    modes: "all",
+    run: (c) => {
+      const heavy = both(c).find((h) => !isSnow(h) && h.precip >= 7);
+      if (!heavy) return null;
+      return {
+        headline: "Heavy rain on your way.",
+        emphasis: "Heavy",
+        detail: `A downpour is forecast around ${time(c, heavy)}. ${c.modes.has("car") ? "Watch for flooded roads and don’t drive through water." : "Allow extra time and avoid flooded spots."}${waitTip(c, (h) => h.precip >= 2)}`,
+        footer: { label: "Heaviest rain", value: time(c, heavy) },
+      };
+    },
+  },
+  {
     id: "R1",
     priority: 1,
     modes: ["bike", "walk"],
     run: (c) => {
-      const wet = c.morning.filter((h) => rainy(h, 70));
+      const wet = c.morning.filter((h) => rainy(h, c.t.rainLikely));
       if (!wet.length) return null;
       const chance = Math.max(...wet.map((h) => h.pop));
       const alt = altMode(c);
@@ -173,7 +203,7 @@ export const SCENARIOS: Scenario[] = [
     priority: 1,
     modes: ["car"],
     run: (c) => {
-      const wet = c.morning.filter((h) => rainy(h, 70));
+      const wet = c.morning.filter((h) => rainy(h, c.t.rainLikely));
       if (!wet.length) return null;
       return {
         headline: "Leave 10 minutes early.",
@@ -189,10 +219,10 @@ export const SCENARIOS: Scenario[] = [
     modes: "all",
     run: (c) => {
       if (!c.ret.length) return null;
-      if (c.morning.some((h) => h.pop >= 40)) return null; // morning must be dry
+      if (c.morning.some((h) => h.pop >= c.t.rainPossible)) return null; // morning must be dry
       const peak = maxBy(c.ret.filter((h) => !isSnow(h)), (h) => h.pop);
-      if (!peak || peak.pop < 40) return null;
-      const likely = peak.pop >= 70;
+      if (!peak || peak.pop < c.t.rainPossible) return null;
+      const likely = peak.pop >= c.t.rainLikely;
       return {
         headline: likely ? "Pack an umbrella for later." : "Carry an umbrella.",
         emphasis: "umbrella",
@@ -349,17 +379,49 @@ export const SCENARIOS: Scenario[] = [
     },
   },
   {
+    id: "W3",
+    priority: 1,
+    modes: ["car", "walk", "transit"],
+    run: (c) => {
+      const peak = maxBy(both(c), (h) => h.gust);
+      if (!peak || peak.gust < 60) return null;
+      const g = fmtWind(peak.gust, c.units);
+      return {
+        headline: "Strong winds today.",
+        emphasis: "Strong",
+        detail: `Gusts up to ${g} around ${time(c, peak)}. Allow extra time and watch for falling branches and loose objects.`,
+        footer: { label: "Gusts", value: g },
+      };
+    },
+  },
+  {
+    id: "U1",
+    priority: 3,
+    modes: ["bike", "walk"],
+    run: (c) => {
+      const peak = maxBy(both(c), (h) => h.uv);
+      if (!peak || peak.uv < 8) return null;
+      return {
+        headline: "Strong sun today.",
+        emphasis: "sun",
+        detail: `UV reaches ${Math.round(peak.uv)} around ${time(c, peak)}. Cover up and use sunscreen.`,
+        footer: { label: "UV index", value: String(Math.round(peak.uv)) },
+      };
+    },
+  },
+  {
     id: "A2",
     priority: 1,
     modes: ["bike", "walk"],
     run: (c) => {
       const withAqi = both(c).filter((h) => h.aqi !== null);
       const peak = maxBy(withAqi, (h) => h.aqi!);
-      if (!peak || peak.aqi! < 151) return null;
+      if (!peak || peak.aqi! < c.t.aqi) return null;
+      const bad = peak.aqi! >= 151;
       return {
-        headline: "The air is unhealthy today.",
-        emphasis: "unhealthy",
-        detail: `The air is unhealthy during your commute (AQI ${peak.aqi}). Consider the ${altMode(c)} or wear a mask.`,
+        headline: bad ? "The air is unhealthy today." : "The air may bother you today.",
+        emphasis: bad ? "unhealthy" : "bother",
+        detail: `The air is ${bad ? "unhealthy" : "poor for sensitive people"} during your commute (AQI ${peak.aqi}). Consider the ${altMode(c)} or wear a mask.`,
         footer: { label: "AQI", value: String(peak.aqi) },
       };
     },
@@ -373,6 +435,9 @@ const SUPERSEDES: Record<string, string[]> = {
   R2: ["R4"],
   C1: ["C3"],
   H1: ["H2"],
+  T1: ["R4"],
+  R5: ["R2", "R4"],
+  W2: ["W3"],
 };
 
 function hoursBetween(hours: Hour[], from: number, to: number): Hour[] {
@@ -398,7 +463,7 @@ export function evaluate(
   /** Work's forecast, used for the trip home. Ignored if it is in another time zone. */
   work: Weather | null = null,
 ): EngineResult | null {
-  const t = thresholdsFor(countryCode);
+  const t = thresholdsFor(countryCode, prefsIn.sensitive);
   if (!t) return null; // outside launch countries: forecast only
   const prefs: Prefs = { ...DEFAULT_PREFS, ...prefsIn };
   if (!prefs.modes.length) prefs.modes = DEFAULT_PREFS.modes;

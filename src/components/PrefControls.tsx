@@ -1,5 +1,5 @@
 "use client";
-import type { Mode, Prefs } from "@/lib/types";
+import type { Mode, Prefs, Sensitivity } from "@/lib/types";
 
 const MODES: { id: Mode; label: string; icon: string }[] = [
   { id: "car", label: "Car", icon: "M5 16l1.5-5A2 2 0 0 1 8.4 9.5h7.2a2 2 0 0 1 1.9 1.5L19 16M4 16h16v3H4zM7 19v1.5M17 19v1.5" },
@@ -56,6 +56,25 @@ export function TimesPicker({ prefs, onChange, showDays = false }: { prefs: Pref
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+const SENSITIVE: { id: Sensitivity; label: string }[] = [
+  { id: "cold", label: "Cold" },
+  { id: "heat", label: "Heat" },
+  { id: "rain", label: "Rain" },
+  { id: "air", label: "Poor air" },
+];
+
+export function SensitivityPicker({ value, onChange }: { value: Sensitivity[]; onChange: (v: Sensitivity[]) => void }) {
+  return (
+    <div className="chips" role="group" aria-label="Weather that bothers you">
+      {SENSITIVE.map((s) => (
+        <button key={s.id} type="button" className="chip" aria-pressed={value.includes(s.id)} onClick={() => onChange(value.includes(s.id) ? value.filter((x) => x !== s.id) : [...value, s.id])}>
+          {s.label}
+        </button>
+      ))}
     </div>
   );
 }

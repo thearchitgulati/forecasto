@@ -10,6 +10,7 @@ import { store } from "@/lib/storage";
 import { ACTIVITIES, hasActivities, suggest, type ActivityPrefs } from "@/lib/activities";
 import { isLaunchCountry } from "@/lib/regions";
 import { dayOfWeek } from "@/lib/format";
+import { AskSheet } from "./AskSheet";
 import { ActivityCard, ActivityOffer, ActivitySheet } from "./ActivityCard";
 import { isStandalone, track } from "@/lib/analytics";
 import { Sky } from "./Sky";
@@ -75,7 +76,7 @@ function Main({ boot }: { boot: Boot }) {
   const [status, setStatus] = useState<Status>(
     !boot.weather ? "loading" : Date.now() - boot.weather.fetchedAt < STALE_MS ? "ok" : "refreshing",
   );
-  const [sheet, setSheet] = useState<"none" | "settings" | "place" | "work" | "activities">("none");
+  const [sheet, setSheet] = useState<"none" | "settings" | "place" | "work" | "activities" | "ask">("none");
   const [work, setWorkState] = useState<Place | null>(() => store.getWork());
   const [workDismissed, setWorkDismissed] = useState(() => store.getWorkDismissed());
   const [activities, setActivitiesState] = useState<ActivityPrefs>(() => store.getActivities());
@@ -187,7 +188,7 @@ function Main({ boot }: { boot: Boot }) {
 
   const placeNow = weather ? nowStamp(weather.utcOffsetSeconds) : 0;
   const today = weather ? stampToLocal(placeNow).slice(0, 10) : "";
-  const suggestions = weather && place ? suggest(weather, activities, place.countryCode, units, h12, placeNow) : [];
+  const suggestions = weather && place ? suggest(weather, activities, place.countryCode, units, h12, placeNow, prefs.sensitive) : [];
 
   // Analytics: one app_open per session, and what the hero showed.
   const opened = useRef(false);
@@ -264,6 +265,11 @@ function Main({ boot }: { boot: Boot }) {
                   Try again
                 </button>
               </div>
+            )}
+            {isLaunchCountry(place.countryCode) && (
+              <button className="btn btn--primary ask-open" onClick={() => setSheet("ask")}>
+                Ask Forecasto
+              </button>
             )}
             <ComingUp items={coming} />
             {al.offer && !!result?.recommendations.length && <AlertsCard al={al} prefs={prefs} h12={h12} />}
@@ -349,6 +355,9 @@ function Main({ boot }: { boot: Boot }) {
             });
           }}
         />
+      )}
+      {sheet === "ask" && weather && (
+        <AskSheet ctx={{ w: weather, work: workForecast.data, prefs, activities, country: place.countryCode, units, h12 }} onClose={() => setSheet("none")} />
       )}
       {sheet === "activities" && <ActivitySheet value={activities} onChange={setActivities} onClose={() => setSheet("none")} />}
       {sheet === "work" && (

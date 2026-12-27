@@ -2,9 +2,10 @@ import { json, rateLimited } from "@/lib/server/guard";
 import { allowedEndpoint } from "@/lib/server/push";
 import { getRecord, putRecord, recordId, storeConfigured } from "@/lib/server/store";
 import { LEADS, type AlertRecord, type Lead } from "@/lib/alerts";
-import type { Mode } from "@/lib/types";
+import type { Mode, Sensitivity } from "@/lib/types";
 
 const MODES: Mode[] = ["car", "transit", "bike", "walk"];
+const SENSITIVE: Sensitivity[] = ["cold", "heat", "rain", "air"];
 const b64url = /^[A-Za-z0-9_-]{16,200}={0,2}$/;
 const hhmm = /^([01]\d|2[0-3]):[0-5]\d$/;
 const num = (v: unknown, min: number, max: number) => (typeof v === "number" && Number.isFinite(v) && v >= min && v <= max ? v : null);
@@ -35,6 +36,7 @@ export async function POST(req: Request) {
   const days = Array.isArray(p.days) ? [...new Set<number>(p.days.filter((d: unknown) => Number.isInteger(d) && (d as number) >= 0 && (d as number) <= 6))] : [];
   if (lat === null || lon === null || !cc || offset === null || !hhmm.test(p.leave ?? "") || !hhmm.test(p.ret ?? "") || !modes.length || !days.length)
     return json({ error: "Invalid settings" }, 400);
+  const sensitive = Array.isArray(p.sensitive) ? SENSITIVE.filter((x) => p.sensitive.includes(x)) : [];
   const lead = LEADS.includes(b.lead) ? (b.lead as Lead) : 30;
 
   // Work is optional. Anything malformed is treated as not set.
@@ -50,7 +52,7 @@ export async function POST(req: Request) {
     sub: { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } },
     place: { lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100, countryCode: cc },
     work,
-    prefs: { name: b.useName !== false && typeof p.name === "string" ? p.name.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 40) : "", modes, leave: p.leave, ret: p.ret, days },
+    prefs: { name: b.useName !== false && typeof p.name === "string" ? p.name.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 40) : "", modes, leave: p.leave, ret: p.ret, days, sensitive },
     units: { temp: b.units?.temp === "f" ? "f" : "c", wind: b.units?.wind === "mph" ? "mph" : "kmh" },
     h12: b.h12 === true,
     lead,
@@ -59,6 +61,7 @@ export async function POST(req: Request) {
     offset,
     sent: old?.sent ?? {},
     createdAt: old?.createdAt ?? Date.now(),
+    seenAt: Date.now(),
   };
   await putRecord(rec);
   return json({ ok: true });

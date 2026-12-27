@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAlert, tripsDue, type AlertRecord } from "./alerts";
+import { buildAlert, tripsDue, type AlertRecord, isStale } from "./alerts";
 import type { Hour, Weather } from "./types";
 
 // Monday 21 Dec 2026. The place is at UTC+0 unless a test says otherwise.
@@ -38,7 +38,7 @@ function record(over: Partial<AlertRecord> = {}): AlertRecord {
     useName: true,
     offset: 0,
     sent: {},
-    createdAt: 0,
+    createdAt: Date.parse("2026-12-01"),
     ...over,
   };
 }
@@ -144,5 +144,15 @@ describe("Home and Work", () => {
   it("ignores Work in another time zone", () => {
     const elsewhere = { ...rainy, utcOffsetSeconds: dry.utcOffsetSeconds + 3600 };
     expect(buildAlert(dry, record(), "ret", DAY, at("17:35"), elsewhere)).toBeNull();
+  });
+});
+
+describe("old records", () => {
+  it("are stale only after six months without the app or an alert", () => {
+    const now = Date.parse("2027-08-01");
+    const old = { createdAt: Date.parse("2026-12-01"), sent: {} };
+    expect(isStale(old as never, now)).toBe(true);
+    expect(isStale({ ...old, seenAt: Date.parse("2027-07-01") } as never, now)).toBe(false);
+    expect(isStale({ ...old, sent: { leave: "2027-06-15" } } as never, now)).toBe(false);
   });
 });

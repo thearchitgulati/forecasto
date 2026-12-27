@@ -66,7 +66,11 @@ export type Prefs = {
   leave: string; // "HH:MM"
   ret: string; // "HH:MM"
   days: number[]; // 0 = Sunday … 6 = Saturday
+  /** Weather the user finds harder: warnings start sooner for these. */
+  sensitive?: Sensitivity[];
 };
+
+export type Sensitivity = "cold" | "heat" | "rain" | "air";
 
 export type Units = { temp: "c" | "f"; wind: "kmh" | "mph" };
 

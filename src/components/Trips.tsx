@@ -1,4 +1,5 @@
 "use client";
+import type { Sensitivity } from "@/lib/types";
 import { isSnow } from "@/lib/snow";
 import { useState } from "react";
 import type { Hour, Mode, Place, Prefs, Units, Weather } from "@/lib/types";
@@ -27,8 +28,8 @@ function modesLabel(modes: Mode[]): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-function Trip({ label, where, at, hour, hours, units, h12, country, dark }: { label: string; where?: string; at: string; hour: Hour; hours: Hour[]; units: Units; h12: boolean; country: string; dark: boolean }) {
-  const v = verdict(hour, country, hours);
+function Trip({ label, where, at, hour, hours, units, h12, country, dark, sensitive }: { sensitive?: Sensitivity[]; label: string; where?: string; at: string; hour: Hour; hours: Hour[]; units: Units; h12: boolean; country: string; dark: boolean }) {
+  const v = verdict(hour, country, hours, sensitive);
   return (
     <div className="trip">
       <div className="trip__when">
@@ -217,8 +218,8 @@ export function Trips({
         </div>
       </div>
       <div className="trips__list">
-        <Trip label="Leave" where={work ? place.name : undefined} at={`${date}T${prefs.leave}`} hour={out} hours={w.hourly} units={units} h12={h12} country={place.countryCode} dark={dark} />
-        <Trip label="Come back" where={atWork ? work?.name : work ? place.name : undefined} at={`${date}T${prefs.ret}`} hour={back} hours={home.hourly} units={units} h12={h12} country={place.countryCode} dark={dark} />
+        <Trip label="Leave" where={work ? place.name : undefined} at={`${date}T${prefs.leave}`} hour={out} hours={w.hourly} units={units} h12={h12} country={place.countryCode} dark={dark} sensitive={prefs.sensitive} />
+        <Trip label="Come back" where={atWork ? work?.name : work ? place.name : undefined} at={`${date}T${prefs.ret}`} hour={back} hours={home.hourly} units={units} h12={h12} country={place.countryCode} dark={dark} sensitive={prefs.sensitive} />
       </div>
       <p className="trips__foot">
         {[modesLabel(prefs.modes), daysLabel(prefs.days)].filter(Boolean).join(" · ")}

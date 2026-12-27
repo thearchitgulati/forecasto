@@ -1,4 +1,4 @@
-import type { Units } from "./types";
+import type { Sensitivity, Units } from "./types";
 
 export type Thresholds = {
   tooColdToBike: number; // C1, feels-like °C
@@ -6,6 +6,9 @@ export type Thresholds = {
   hotRide: number; // H2
   extremeHeat: number; // H1
 };
+
+/** A country's levels, adjusted for what this person finds hard. */
+export type Personal = Thresholds & { rainLikely: number; rainPossible: number; aqi: number };
 
 // Draft values from the PRD, to be checked with local users after launch.
 export const THRESHOLDS: Record<string, Thresholds> = {
@@ -22,8 +25,21 @@ export function isLaunchCountry(code: string | undefined): boolean {
   return !!code && code.toUpperCase() in THRESHOLDS;
 }
 
-export function thresholdsFor(code: string): Thresholds | null {
-  return THRESHOLDS[code.toUpperCase()] ?? null;
+export function thresholdsFor(code: string | undefined, sensitive: Sensitivity[] = []): Personal | null {
+  if (!isLaunchCountry(code)) return null;
+  const t = THRESHOLDS[code!.toUpperCase()];
+  const has = (s: Sensitivity) => sensitive.includes(s);
+  const cold = has("cold") ? 5 : 0;
+  const heat = has("heat") ? 5 : 0;
+  return {
+    tooColdToBike: t.tooColdToBike + cold,
+    carryJacket: t.carryJacket + cold,
+    hotRide: t.hotRide - heat,
+    extremeHeat: t.extremeHeat - heat,
+    rainLikely: has("rain") ? 50 : 70,
+    rainPossible: has("rain") ? 30 : 40,
+    aqi: has("air") ? 101 : 151,
+  };
 }
 
 /** Default units by country: °F and mph in the US, °C and mph in the UK, °C and km/h elsewhere. */

@@ -1,7 +1,7 @@
 // Best time for a run, dog walk or ride, from the live forecast only. Separate from the commute rules.
 
-import type { Hour, Units, Weather } from "./types";
-import { thresholdsFor, type Thresholds } from "./regions";
+import type { Hour, Sensitivity, Units, Weather } from "./types";
+import { thresholdsFor, type Personal } from "./regions";
 import { fogLevel } from "./fog";
 import { iceRisk, isSnow } from "./snow";
 import { fmtTemp, fmtTime, localStamp, stampToLocal } from "./format";
@@ -28,15 +28,15 @@ export const hasActivities = (p: ActivityPrefs) => ACTIVITIES.some((a) => p[a.id
 type Block = "thunderstorms" | "snow" | "ice" | "rain" | "dense fog" | "very unhealthy air" | "extreme heat" | "strong gusts";
 
 /** Why this hour is ruled out, or null when it isn't. */
-export function blockedBy(h: Hour, hours: Hour[], activity: Activity, t: Thresholds): Block | null {
+export function blockedBy(h: Hour, hours: Hour[], activity: Activity, t: Personal): Block | null {
   if (h.code >= 95) return "thunderstorms";
   if (activity !== "dog") {
     if (iceRisk(h, hours)) return "ice";
     if (isSnow(h)) return "snow";
     if (fogLevel(h) === "dense") return "dense fog";
   }
-  if (h.pop >= 60) return isSnow(h) ? "snow" : "rain";
-  if ((h.aqi ?? 0) >= 201) return "very unhealthy air";
+  if (h.pop >= (t.rainLikely < 70 ? 40 : 60)) return isSnow(h) ? "snow" : "rain";
+  if ((h.aqi ?? 0) >= (t.aqi < 151 ? 151 : 201)) return "very unhealthy air";
   if (h.feels >= t.extremeHeat) return "extreme heat";
   if (activity === "cycle" && h.gust >= 50) return "strong gusts";
   return null;
@@ -62,8 +62,8 @@ export type Suggestion = { activity: Activity; headline: string; detail: string 
 
 const DAY = 24 * 60;
 
-export function suggest(w: Weather, prefs: ActivityPrefs, country: string, units: Units, h12: boolean, nowStampValue: number): Suggestion[] {
-  const t = thresholdsFor(country);
+export function suggest(w: Weather, prefs: ActivityPrefs, country: string, units: Units, h12: boolean, nowStampValue: number, sensitive: Sensitivity[] = []): Suggestion[] {
+  const t = thresholdsFor(country, sensitive);
   if (!t) return [];
   const today = stampToLocal(nowStampValue).slice(0, 10);
   const tomorrow = stampToLocal(localStamp(`${today}T00:00`) + DAY).slice(0, 10);
@@ -103,7 +103,7 @@ export function suggest(w: Weather, prefs: ActivityPrefs, country: string, units
     const air = h.aqi === null ? "" : h.aqi <= 50 ? "good air" : h.aqi <= 100 ? "fair air" : h.aqi <= 150 ? "air poor for some" : "";
     const facts = [h.pop < 20 ? "Dry" : `${h.pop}% chance of rain`, `feels ${fmtTemp(h.feels, units)}`, air].filter(Boolean).join(", ");
     const cautions: string[] = [];
-    if ((h.aqi ?? 0) >= 151) cautions.push("The air is unhealthy, so take it easy.");
+    if ((h.aqi ?? 0) >= t.aqi) cautions.push((h.aqi ?? 0) >= 151 ? "The air is unhealthy, so take it easy." : "The air may bother you, so take it easy.");
     if (a.id === "dog" && iceRisk(h, w.hourly)) cautions.push("Paths may be icy.");
     if (a.id === "dog" && h.isDay && h.temp >= 25) cautions.push("Pavement may be hot for paws.");
     const notes = h.isDay ? cautions : [...cautions, "It will be dark."];

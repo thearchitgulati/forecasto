@@ -2286,3 +2286,31 @@ a {
   font-size: 0.85rem;
   opacity: 0.75;
 }
+
+.ask-open {
+  justify-self: stretch;
+  width: 100%;
+}
+.ask {
+  display: grid;
+  gap: 16px;
+}
+.ask__log,
+.ask__turn {
+  display: grid;
+  gap: 8px;
+}
+.ask__turn p {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 18px;
+  max-width: 86%;
+  border: 1px solid rgba(127, 127, 127, 0.3);
+}
+.ask__q {
+  justify-self: end;
+  font-weight: 600;
+}
+.ask__a {
+  justify-self: start;
+}

@@ -6,7 +6,7 @@ import { isLaunchCountry } from "@/lib/regions";
 import { Sheet } from "./Sheet";
 import { ActivityPicker } from "./ActivityCard";
 import type { ActivityPrefs } from "@/lib/activities";
-import { ModePicker, TimesPicker } from "./PrefControls";
+import { ModePicker, SensitivityPicker, TimesPicker } from "./PrefControls";
 import { PrivacyNote } from "./PrivacyNote";
 import { detectPlatform, InstallInstructions, type BIPEvent } from "./Install";
 import type { AlertsApi } from "./useAlerts";
@@ -223,6 +223,10 @@ export function Settings({
           <div className="field">
             <span>How you get around</span>
             <ModePicker value={prefs.modes} onChange={(modes) => onPrefs({ ...prefs, modes })} />
+          </div>
+          <div className="field">
+            <span>What bothers you? Warnings start sooner for these.</span>
+            <SensitivityPicker value={prefs.sensitive ?? []} onChange={(sensitive) => onPrefs({ ...prefs, sensitive })} />
           </div>
           <div className="field">
             <span>Your usual times and days</span>
