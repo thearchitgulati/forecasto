@@ -36,7 +36,9 @@ No API keys are needed: weather, air quality and city search come from Open-Mete
 - Install prompts per platform need checking on real devices (iPhone, Android, macOS Safari, Windows).
 - Open-Meteo's free tier is for non-commercial use.
 
-## Alerts (v2, in progress on the `v2-alerts` branch)
+## Alerts (v2)
+
+Released to everyone on 2026-12-27.
 
 Alerts message people shortly before their usual leave and return times, only when the weather changes their plan. See `docs/PRD-v2.md`.
 
