@@ -17,7 +17,6 @@ const K = {
   anon: "fc.anon",
   lastOpen: "fc.lastOpen",
   alerts: "fc.alerts",
-  beta: "fc.alertsBeta",
   cardSeen: "fc.alertsCardSeen",
 };
 
@@ -84,9 +83,6 @@ export const store = {
   installSnoozedUntil: () => read<number>(K.installSnooze) ?? 0,
   snoozeInstall: (days = 7) => write(K.installSnooze, Date.now() + days * 86400_000),
 
-  /** Opt-in to alerts while they are in soak mode: open the app once at /?alerts=beta. */
-  getBeta: () => read<boolean>(K.beta) === true,
-  setBeta: () => write(K.beta, true),
   getCardSeen: () => read<boolean>(K.cardSeen) === true,
   setCardSeen: () => write(K.cardSeen, true),
   getAlerts: (): AlertPrefs => ({ ...DEFAULT_ALERTS, ...(read<Partial<AlertPrefs>>(K.alerts) ?? {}) }),

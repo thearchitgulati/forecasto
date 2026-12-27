@@ -1,4 +1,4 @@
-# Forecasto v1
+# Forecasto
 
 Weather, turned into decisions. An installable Next.js web app that turns the forecast into advice for commuters: when to leave, what to carry and how to get there. No AI: a rules engine with 12 scenarios written ahead of time. The full spec is in [docs/PRD.md](docs/PRD.md).
 
@@ -9,11 +9,11 @@ Live: https://forecasto-three.vercel.app. Every push to `main` deploys to produc
 ```bash
 npm install
 npm run dev        # http://localhost:3000 (service worker off in dev)
-npm test           # rules engine tests
+npm test           # unit tests
 npm run build && npm start   # production, with the service worker
 ```
 
-No API keys are needed: weather, air quality and city search come from Open-Meteo, and the city for a location comes from OpenStreetMap Nominatim, all called from the app's own server routes. If a keyed provider is added later, put the key in `.env.local` (never `NEXT_PUBLIC_`, never committed).
+No API keys are needed for the core app (alerts need the settings listed below): weather, air quality and city search come from Open-Meteo, and the city for a location comes from OpenStreetMap Nominatim, all called from the app's own server routes. If a keyed provider is added later, put the key in `.env.local` (never `NEXT_PUBLIC_`, never committed).
 
 ## Where things are
 
@@ -58,7 +58,6 @@ Server settings (never `NEXT_PUBLIC_`, never committed; locally in `.env.local`)
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Generate with `npx web-push generate-vapid-keys` |
 | `CRON_SECRET` | A long random string the timer sends as `Authorization: Bearer <secret>` |
 | `VAPID_SUBJECT` (optional) | A URL, not an email; defaults to the site |
-| `ALERTS_BETA=1` (optional) | Soak mode: alerts show only in browsers that opened `/?alerts=beta` once, or where the credits line at the bottom of Settings was tapped five times (for the iPhone home-screen app). Remove it to release to everyone |
 | `ADMIN_SECRET` | A second long random string, only for `?pause=1` and `?pause=0`. Never give it to the timer service |
 | `ALERTS_PAUSED=1` (optional) | Also stops sending, but needs a redeploy; prefer `?pause=1` |
 

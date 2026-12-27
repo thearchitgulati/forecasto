@@ -1,6 +1,14 @@
-# Forecasto v2: alerts before you leave (draft PRD)
+# Forecasto v2: alerts before you leave (PRD)
 
-Status: draft for review. Nothing here is built. Decisions marked **Decided** came from the planning conversation; everything else is a proposal.
+Status: **released to everyone on 2026-12-27.** Decisions marked **Decided** came from the planning conversation. The rest is the plan as written before the build; where it differs, "As released" below is right.
+
+## As released
+- Built: schedule-based alerts, opt-in card, Settings controls, first-name switch, delete on turn-off, "useful?" tap, test alert button, daily totals, kill switch with its own admin secret, per-run send cap.
+- Timer: cron-job.org every 10 minutes. Storage: Upstash Redis.
+- Not built from the plan: the "Next alert check" line in Settings, and a cap on new records per IP (requests are rate limited).
+- Release came after one real trip alert on one phone, a shorter soak than planned. Push on a second platform was not separately confirmed here.
+- To watch: with the 15-minute lead and a 10-minute timer, a late or missed run can deliver an alert close to departure.
+- Success targets below are still unmeasured.
 
 ## Overview
 v1 answers "what should I do about the weather?" when someone opens the app. v2 answers it before they have to ask. Forecasto sends a notification shortly before the user's usual leave time, and again before they head home, but only when the weather changes what they should do.
@@ -110,7 +118,7 @@ Not stored: email, account, device details, location history, or anything from o
 - **Forgiving timing.** An alert stays due from its target time until the trip starts, so a late or missed run delays it instead of losing it. The "last alert sent" record makes this safe.
 - **Endpoint protection.** The scheduler endpoint requires a secret in a header, kept in server environment variables only, never in the repo and never sent to the browser.
 - **iPhone:** web push only works from the installed home-screen app on iOS 16.4 or later. Part of the audience will not be reachable until they install.
-- **Timing accuracy:** with a 5-minute scheduler, alerts arrive within about 5 minutes of target. Fine for "around 5:30 for a 6:00 leave"; not for exact-minute promises.
+- **Timing accuracy:** with a 10-minute timer, alerts arrive within about 10 minutes of target. Fine for "around 5:30 for a 6:00 leave"; not for exact-minute promises.
 - **Push delivery is best effort.** Phones in battery saver may delay it. We should say "about" in the product copy.
 
 ### Analytics (allow-list additions, no personal data)
@@ -157,8 +165,8 @@ Not stored: email, account, device details, location history, or anything from o
 - Scheduler: cron-job.org every 10 minutes (changed 2026-12-26, after GitHub Actions ran hours late), Vercel Pro later if alerts take off or it proves unreliable.
 
 ## Open questions
-1. ~~Scheduler: free or paid?~~ Decided: free external scheduler now, Vercel Pro later. Still to pick: which free scheduler, in the spike.
-2. ~~Storage~~ Decided: Upstash free tier. Command usage to be measured in the spike.
+1. ~~Scheduler: free or paid?~~ Decided: free external scheduler now, Vercel Pro later. Picked: cron-job.org.
+2. ~~Storage~~ Decided: Upstash free tier. A timer run costs about 3 commands.
 3. ~~Return-trip alert default~~ Decided: both leave and return alerts are on by default, each with its own toggle in Settings.
 4. ~~Weekends~~ Decided: alerts follow the days chosen in onboarding (Monday to Friday by default). No extra weekend rule.
 5. ~~Rollout~~ Decided: release to everyone at once. Safeguards below.
