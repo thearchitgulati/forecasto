@@ -1,6 +1,6 @@
 # This season in your city (PRD)
 
-Status: **built for the six Indian cities on branch `city-risks`, not released. Other countries not started.** Items marked **Decided** came from the planning conversation; everything else is a proposal.
+Status: **released on 2026-12-27.** Items marked **Decided** came from the planning conversation; everything else is a proposal.
 
 ## Principle
 **Every warning, alert and summary comes from current conditions. Past data and research only help explain trends and word the advice; they never trigger anything.** **Decided**
@@ -62,7 +62,7 @@ Notifications about seasonal risks, cities outside the list, notes for highways 
 
 ## Phase 2: US, Canada, UK and Australia
 
-Status: **built on branch `world-cities`, not released.** Cold levels are our own (CA -25, US -18, GB -5, AU 0, IN 5 °C feels-like), not taken from weather services.
+Status: **released on 2026-12-27.** Cold levels are our own (CA -25, US -18, GB -5, AU 0, IN 5 °C feels-like), not taken from weather services.
 
 ### Decisions
 - Add snow, ice, extreme cold and UV as risk types. **Decided**
