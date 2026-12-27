@@ -148,6 +148,25 @@ describe("rules engine", () => {
 });
 
 import { ago } from "./format";
+describe("fog", () => {
+  const foggyAt8 = weather((t) => (t.endsWith("T08:00") ? { visibility: 120, code: 45 } : {}));
+  const run = (w: Weather) => evaluate(w, bike, "IN", METRIC, true, at("06:00"));
+
+  it("leads the advice when a trip is foggy", () => {
+    const res = run(foggyAt8);
+    expect(res?.recommendations[0]?.id).toBe("F1");
+    expect(res?.recommendations[0]?.detail).toContain("100 m");
+  });
+  it("suggests going later only when the fog is due to clear soon", () => {
+    expect(run(foggyAt8)?.recommendations[0].detail).toMatch(/clear by 9/);
+    const allDay = weather(() => ({ visibility: 120, code: 45 }));
+    expect(run(allDay)?.recommendations[0].detail).not.toContain("go later");
+  });
+  it("says nothing on a clear day", () => {
+    expect(run(weather())?.recommendations.some((r) => r.id === "F1")).toBeFalsy();
+  });
+});
+
 describe("ago", () => {
   it("reads naturally from seconds to days", () => {
     expect(ago(3_000)).toBe("just now");
