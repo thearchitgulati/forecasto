@@ -1,6 +1,6 @@
 # This season in your city (PRD)
 
-Status: **draft for review. Nothing here is built.** Items marked **Decided** came from the planning conversation; everything else is a proposal.
+Status: **built for the six Indian cities on branch `city-risks`, not released. Other countries not started.** Items marked **Decided** came from the planning conversation; everything else is a proposal.
 
 ## Principle
 **Every warning, alert and summary comes from current conditions. Past data and research only help explain trends and word the advice; they never trigger anything.** **Decided**

@@ -52,7 +52,8 @@ export function cityFor(place: { lat: number; lon: number }): string | null {
 export function isOfficial(url: string): boolean {
   try {
     const u = new URL(url);
-    return /(\.gov\.in|\.nic\.in)$/.test(u.hostname);
+    // Kolkata Municipal Corporation's official site is not on gov.in.
+    return /(\.gov\.in|\.nic\.in)$/.test(u.hostname) || u.hostname === "www.kmcgov.in";
   } catch {
     return false;
   }

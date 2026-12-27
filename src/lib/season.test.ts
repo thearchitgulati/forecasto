@@ -37,6 +37,13 @@ describe("season risks", () => {
     expect(seasonRisks([entry({ url: "https://news.example.com/fog" })], delhi, "2026-12-28", live)).toEqual([]);
     expect(isOfficial("https://gov.in.example.com/x")).toBe(false);
   });
+  it("has Delhi's fog advice in late December, only when fog is forecast", () => {
+    expect(seasonRisks(SEASON_RISKS, delhi, "2026-12-28", new Set(["fog"])).map((r) => r.risk)).toEqual(["fog"]);
+    expect(seasonRisks(SEASON_RISKS, delhi, "2026-12-28", new Set())).toEqual([]);
+  });
+  it("covers all six Indian cities", () => {
+    expect(new Set(SEASON_RISKS.map((e) => e.city))).toEqual(new Set(Object.keys(CITIES)));
+  });
   it("every published entry is complete and official", () => {
     for (const e of SEASON_RISKS) {
       expect(CITIES[e.city], e.city).toBeDefined();
