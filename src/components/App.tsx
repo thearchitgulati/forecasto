@@ -244,6 +244,7 @@ function Main({ boot }: { boot: Boot }) {
                 </button>
               </div>
             )}
+            <ComingUp items={coming} />
             {al.offer && !!result?.recommendations.length && <AlertsCard al={al} prefs={prefs} h12={h12} />}
             <SeasonCard place={place} weather={weather} />
             {!work && !workDismissed && !(al.offer && result?.recommendations.length) && (
@@ -255,7 +256,6 @@ function Main({ boot }: { boot: Boot }) {
                 }}
               />
             )}
-            <ComingUp items={coming} />
             <Hourly w={weather} units={units} h12={h12} dark={isDarkSky(sky)} />
             <div className="stack">
               <Tiles w={weather} units={units} h12={h12} />
