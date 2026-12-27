@@ -1,6 +1,6 @@
 # Forecasto v3: smarter for your day (PRD)
 
-Status: **releases 1 and 2 (activities) are live. Sensitivities, extra scenarios and release 3 are built on `v3-finish`, not released.** Items marked **Decided** came from the planning conversation; everything else is a proposal.
+Status: **releases 1 and 2 (activities) are live. Sensitivities, extra scenarios and release 3 were released on 2026-12-27.** Items marked **Decided** came from the planning conversation; everything else is a proposal.
 
 ## Releases
 
