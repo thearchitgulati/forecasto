@@ -12,9 +12,9 @@ It is an installable web app for phones and computers. **No account, and no AI:*
 
 **Try it:** https://forecasto-three.vercel.app
 
-| What matters now | Ask Forecasto | Today in detail |
-|---|---|---|
-| ![Home screen leading with heavy rain and strong winds tomorrow](docs/images/home.jpg) | ![Assistant answering follow-up questions about tomorrow](docs/images/ask.jpg) | ![Weather tiles with a daylight bar](docs/images/detail.jpg) |
+![Three phone screens: the home screen warning of heavy rain tomorrow, the assistant answering follow-up questions, and weather tiles showing when rain starts](docs/images/hero.jpg)
+
+![Forecasto in a desktop browser](docs/images/desktop.jpg)
 
 *Screenshots show a made-up user and a live forecast.*
 
