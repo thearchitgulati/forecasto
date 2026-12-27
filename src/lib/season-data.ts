@@ -4,6 +4,7 @@ import type { SeasonRisk } from "./season";
 // for that place. Where a city has no official advice of its own, the advice is national (NCDC) guidance.
 
 const checked = "2026-12-27";
+const tnPlan = "https://ncdc.mohfw.gov.in/uploads/pdf/state27.pdf";
 const bengaluruPlan = "https://cdn.s3waas.gov.in/s33621f1454cacf995530ea53652ddf8fb/uploads/2024/09/2024090646.pdf";
 
 export const SEASON_RISKS: SeasonRisk[] = [
@@ -48,5 +49,40 @@ export const SEASON_RISKS: SeasonRisk[] = [
     advice: "Avoid going out in the sun, especially from 12 noon to 3 pm.",
     sourceName: "Bengaluru district disaster plan",
     url: bengaluruPlan,
+  },
+  {
+    city: "chennai", months: [10, 11, 12], risk: "flood", checked,
+    text: "Extremely heavy rain has caused severe floods in Chennai before.",
+    advice: "Don’t walk or drive in floodwater. Moving water can wash away even big cars.",
+    sourceName: "Tamil Nadu climate and health plan",
+    url: tnPlan,
+  },
+  {
+    city: "chennai", months: [10, 11, 12], risk: "cyclone", checked,
+    text: "In the northeast monsoon, north Tamil Nadu is especially open to cyclones.",
+    advice: "Stay sheltered if the storm lulls, and don’t touch loose wires.",
+    sourceName: "India Meteorological Department",
+    url: "https://mausam.imd.gov.in/responsive/pdf_viewer_css/met1/Chapter-4%20page%2052-98/Chapter-4%20.3.pdf",
+  },
+  {
+    city: "chennai", months: [4, 5, 6], risk: "heat", checked,
+    text: "Tamil Nadu summers run April to June, with heat up to 43°C.",
+    advice: "Keep out of the sun from 11 am to 3 pm. If out, stay in shade and wear a hat.",
+    sourceName: "Tamil Nadu climate and health plan",
+    url: tnPlan,
+  },
+  {
+    city: "hyderabad", months: [4, 5, 6], risk: "heat", checked,
+    text: "Temperatures rise considerably in Telangana from April to June.",
+    advice: "Avoid outdoor activity from 12 to 3 pm, or keep it light.",
+    sourceName: "Telangana heat wave action plan",
+    url: "https://mgov.telangana.gov.in/HeatWaveActionPlan.html",
+  },
+  {
+    city: "hyderabad", months: [7, 8], risk: "flood", checked,
+    text: "Heavy rain can flood low-lying areas and jam city traffic.",
+    advice: "Don’t walk or drive in floodwater. Moving water can wash away even big cars.",
+    sourceName: "Telangana government",
+    url: "https://www.telangana.gov.in/news/news-and-press-releases/2025/08/cm-shri-a-revanth-reddy-has-directed-officials-to-undertake-a-comprehensive-overhaul-of-hyderabads-urban-systems/",
   },
 ];
