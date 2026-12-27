@@ -79,6 +79,7 @@ export async function fetchWeather(lat: number, lon: number): Promise<Weather> {
       "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max",
     timezone: "auto",
     forecast_days: "10",
+    past_days: "1", // yesterday evening decides whether there may be ice this morning
   });
   const aq = new URLSearchParams({
     latitude: String(lat),
@@ -126,7 +127,7 @@ export async function fetchWeather(lat: number, lon: number): Promise<Weather> {
     sunrise: f.daily.sunrise[i],
     sunset: f.daily.sunset[i],
     uvMax: n(f.daily.uv_index_max[i]),
-  }));
+  })).filter((d) => d.date >= f.current.time.slice(0, 10)); // daily starts today
 
   const hourKey = f.current.time.slice(0, 13) + ":00";
   const nowHour = hourly.find((h) => h.time === hourKey);

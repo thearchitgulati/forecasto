@@ -1,4 +1,5 @@
 "use client";
+import { isSnow } from "@/lib/snow";
 import { fmtVisibility, visibilityNow } from "@/lib/fog";
 import type { Units, Weather } from "@/lib/types";
 import { aqiLabel, fmtDay, fmtTemp, fmtTime, fmtWind, localStamp, nowStamp, stampToLocal, toTemp, uvLabel } from "@/lib/format";
@@ -152,15 +153,18 @@ export function RainTimeline({ w, h12 }: { w: Weather; h12: boolean }) {
   const hours = upcoming(w, 12);
   const peak = Math.max(0, ...hours.map((h) => h.pop));
   const first = hours.find((h) => h.pop >= 40);
+  const snow = hours.some((h) => isSnow(h));
+  const what = snow && (!first || isSnow(first)) ? "snow" : "rain";
+  const What = what === "snow" ? "Snow" : "Rain";
   const title =
     peak < 20
-      ? "No rain expected in the next 12 hours"
+      ? `No ${what} expected in the next 12 hours`
       : first
-        ? `${first.pop >= 70 ? "Rain likely" : "Rain possible"} from ${fmtTime(first.time, h12, true)}`
-        : `Low chance of rain, up to ${peak}%`;
+        ? `${What} ${first.pop >= 70 ? "likely" : "possible"} from ${fmtTime(first.time, h12, true)}`
+        : `Low chance of ${what}, up to ${peak}%`;
   return (
     <section className="card" aria-labelledby="rain-h">
-      <p className="card__eyebrow">Rain, next 12 hours</p>
+      <p className="card__eyebrow">{What}, next 12 hours</p>
       <h2 id="rain-h" className="card__headline">
         {title}
       </h2>

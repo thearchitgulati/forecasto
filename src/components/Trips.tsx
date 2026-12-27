@@ -1,4 +1,5 @@
 "use client";
+import { isSnow } from "@/lib/snow";
 import { useState } from "react";
 import type { Hour, Mode, Place, Prefs, Units, Weather } from "@/lib/types";
 import { returnForecast, type EngineResult } from "@/lib/engine";
@@ -26,8 +27,8 @@ function modesLabel(modes: Mode[]): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-function Trip({ label, where, at, hour, units, h12, country, dark }: { label: string; where?: string; at: string; hour: Hour; units: Units; h12: boolean; country: string; dark: boolean }) {
-  const v = verdict(hour, country);
+function Trip({ label, where, at, hour, hours, units, h12, country, dark }: { label: string; where?: string; at: string; hour: Hour; hours: Hour[]; units: Units; h12: boolean; country: string; dark: boolean }) {
+  const v = verdict(hour, country, hours);
   return (
     <div className="trip">
       <div className="trip__when">
@@ -42,7 +43,7 @@ function Trip({ label, where, at, hour, units, h12, country, dark }: { label: st
       </div>
       <ul className="trip__facts">
         <li>
-          <span>Rain</span> {hour.pop}%
+          <span>{isSnow(hour) ? "Snow" : "Rain"}</span> {hour.pop}%
         </li>
         <li>
           <span>Gusts</span> {fmtWind(hour.gust, units)}
@@ -74,7 +75,9 @@ function TripsInfo({
   const t = thresholdsFor(country);
   const labels: { name: string; color: string; when: string }[] = [
     { name: "Looks fine", color: "#3DBE6B", when: "Nothing in the forecast that should change your plans." },
-    { name: "Rain likely", color: "#3B6FD1", when: "A 40% or higher chance of rain (or snow) that hour." },
+    { name: "Rain likely", color: "#3B6FD1", when: "A 40% or higher chance of rain that hour." },
+    { name: "Snow", color: "#5B8BC9", when: "Snow is forecast for that hour." },
+    { name: "May be icy", color: "#5B8BC9", when: "At or below freezing after rain or snow. Shows “Freezing rain” when that is forecast." },
     { name: "Foggy", color: "#6B7280", when: "Visibility under 1 km (about half a mile). Dense fog is under 200 m." },
     { name: "Gusty", color: "#9B4DCA", when: `Gusts of ${fmtWind(50, units)} or more.` },
     ...(t
@@ -214,8 +217,8 @@ export function Trips({
         </div>
       </div>
       <div className="trips__list">
-        <Trip label="Leave" where={work ? place.name : undefined} at={`${date}T${prefs.leave}`} hour={out} units={units} h12={h12} country={place.countryCode} dark={dark} />
-        <Trip label="Come back" where={atWork ? work?.name : work ? place.name : undefined} at={`${date}T${prefs.ret}`} hour={back} units={units} h12={h12} country={place.countryCode} dark={dark} />
+        <Trip label="Leave" where={work ? place.name : undefined} at={`${date}T${prefs.leave}`} hour={out} hours={w.hourly} units={units} h12={h12} country={place.countryCode} dark={dark} />
+        <Trip label="Come back" where={atWork ? work?.name : work ? place.name : undefined} at={`${date}T${prefs.ret}`} hour={back} hours={home.hourly} units={units} h12={h12} country={place.countryCode} dark={dark} />
       </div>
       <p className="trips__foot">
         {[modesLabel(prefs.modes), daysLabel(prefs.days)].filter(Boolean).join(" · ")}

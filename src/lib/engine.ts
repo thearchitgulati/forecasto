@@ -4,6 +4,7 @@
 import type { Hour, Mode, Prefs, Priority, Recommendation, Units, Weather } from "./types";
 import { thresholdsFor, type Thresholds } from "./regions";
 import { fmtVisibility, fogLevel } from "./fog";
+import { iceRisk, isSnow } from "./snow";
 import { fmtTemp, fmtTime, fmtWind, localStamp, minutesOf, nowStamp, stampToLocal, dayOfWeek } from "./format";
 
 export const DEFAULT_PREFS: Prefs = {
@@ -31,6 +32,7 @@ type Ctx = {
   ret: Hour[]; // empty on non-commute days
   leaveStamp: number;
   hours: Hour[];
+  retHours: Hour[]; // the forecast the trip home comes from
   targetDate: string;
   modes: Set<Mode>;
 };
@@ -75,7 +77,45 @@ const fogAdvice = (c: Ctx) =>
         ? "Cross roads with extra care; drivers may not see you."
         : "Allow extra time; services may be delayed.";
 
+/** What to do on snow or ice, for the most exposed way the user travels. */
+const slipAdvice = (c: Ctx) =>
+  c.modes.has("bike")
+    ? `Don’t ride if you can avoid it; take the ${altMode(c)}.`
+    : c.modes.has("car")
+      ? "Brake early, leave a bigger gap and take corners slowly."
+      : c.modes.has("walk")
+        ? "Wear shoes with grip and take short steps."
+        : "Allow extra time and watch your step.";
+
+/** Rain the user would call rain: snow has its own advice. */
+const rainy = (h: Hour, atLeast: number) => h.pop >= atLeast && !isSnow(h);
+
 export const SCENARIOS: Scenario[] = [
+  {
+    id: "I1",
+    priority: 0,
+    modes: "all",
+    run: (c) => {
+      const risk = (h: Hour) => iceRisk(h, c.hours);
+      // Trip home may use Work's forecast, so each leg is judged against its own earlier hours.
+      const legs = [
+        ...c.morning.map((h) => ({ h, ice: iceRisk(h, c.hours) })),
+        ...c.ret.map((h) => ({ h, ice: iceRisk(h, c.retHours) })),
+      ].filter((x) => x.ice);
+      const first = legs.find((x) => x.ice === "freezing-rain") ?? legs[0];
+      if (!first) return null;
+      const freezing = first.ice === "freezing-rain";
+      const what = freezing
+        ? `Freezing rain is forecast around ${time(c, first.h)}, and it turns to ice on roads and paths.`
+        : `It’s freezing after rain or snow, so roads and paths may be icy around ${time(c, first.h)}.`;
+      return {
+        headline: "Watch for ice.",
+        emphasis: "ice.",
+        detail: `${what} ${slipAdvice(c)}${waitTip(c, (h) => risk(h) !== null)}`,
+        footer: { label: freezing ? "Freezing rain" : "Temperature", value: freezing ? time(c, first.h) : fmtTemp(first.h.temp, c.units) },
+      };
+    },
+  },
   {
     id: "F1",
     priority: 0,
@@ -97,18 +137,33 @@ export const SCENARIOS: Scenario[] = [
     },
   },
   {
+    id: "S1",
+    priority: 0,
+    modes: "all",
+    run: (c) => {
+      const first = both(c).find((h) => isSnow(h));
+      if (!first) return null;
+      return {
+        headline: "Allow for snow.",
+        emphasis: "snow.",
+        detail: `Snow is forecast around ${time(c, first)}. ${slipAdvice(c)}${waitTip(c, isSnow)}`,
+        footer: { label: "Snow around", value: time(c, first) },
+      };
+    },
+  },
+  {
     id: "R1",
     priority: 1,
     modes: ["bike", "walk"],
     run: (c) => {
-      const wet = c.morning.filter((h) => h.pop >= 70);
+      const wet = c.morning.filter((h) => rainy(h, 70));
       if (!wet.length) return null;
       const chance = Math.max(...wet.map((h) => h.pop));
       const alt = altMode(c);
       return {
         headline: `Take the ${alt} today.`,
         emphasis: alt,
-        detail: `Rain is likely ${time(c, wet[0])}–${time(c, plusHour(wet[wet.length - 1].time))} (${chance}%). Take the ${alt} today.${waitTip(c, (h) => h.pop >= 50)}`,
+        detail: `Rain is likely ${time(c, wet[0])}–${time(c, plusHour(wet[wet.length - 1].time))} (${chance}%). Take the ${alt} today.${waitTip(c, (h) => rainy(h, 50))}`,
         footer: { label: "Rain starts", value: time(c, wet[0]) },
       };
     },
@@ -118,12 +173,12 @@ export const SCENARIOS: Scenario[] = [
     priority: 1,
     modes: ["car"],
     run: (c) => {
-      const wet = c.morning.filter((h) => h.pop >= 70);
+      const wet = c.morning.filter((h) => rainy(h, 70));
       if (!wet.length) return null;
       return {
         headline: "Leave 10 minutes early.",
         emphasis: "early",
-        detail: `Rain ${time(c, wet[0])}–${time(c, plusHour(wet[wet.length - 1].time))} usually slows traffic. Leave 10 minutes early.${waitTip(c, (h) => h.pop >= 50)}`,
+        detail: `Rain ${time(c, wet[0])}–${time(c, plusHour(wet[wet.length - 1].time))} usually slows traffic. Leave 10 minutes early.${waitTip(c, (h) => rainy(h, 50))}`,
         footer: { label: "Rain from", value: time(c, wet[0]) },
       };
     },
@@ -134,9 +189,9 @@ export const SCENARIOS: Scenario[] = [
     modes: "all",
     run: (c) => {
       if (!c.ret.length) return null;
-      if (c.morning.length && Math.max(...c.morning.map((h) => h.pop)) >= 40) return null; // morning must be dry
-      const peak = maxBy(c.ret, (h) => h.pop)!;
-      if (peak.pop < 40) return null;
+      if (c.morning.some((h) => h.pop >= 40)) return null; // morning must be dry
+      const peak = maxBy(c.ret.filter((h) => !isSnow(h)), (h) => h.pop);
+      if (!peak || peak.pop < 40) return null;
       const likely = peak.pop >= 70;
       return {
         headline: likely ? "Pack an umbrella for later." : "Carry an umbrella.",
@@ -157,7 +212,7 @@ export const SCENARIOS: Scenario[] = [
       const from = c.leaveStamp;
       const start = c.hours.find((h) => {
         const s = localStamp(h.time);
-        return s >= from && s <= from + 30 && h.pop >= 50 && h.precip >= 0.2;
+        return s >= from && s <= from + 30 && rainy(h, 50) && h.precip >= 0.2;
       });
       if (!start) return null;
       const before = c.hours.find((h) => localStamp(h.time) === localStamp(start.time) - 60);
@@ -389,6 +444,7 @@ export function evaluate(
     ret,
     leaveStamp,
     hours: weather.hourly,
+    retHours: retHourly,
     targetDate,
     modes: new Set(prefs.modes),
   };

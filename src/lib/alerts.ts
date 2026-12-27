@@ -2,6 +2,7 @@
 // Pure functions shared by the scheduler (server) and the tests. An alert reuses the app's own
 // trip verdict and rules engine, so a notification never disagrees with the home screen.
 
+import { isSnow } from "./snow";
 import type { Mode, Units, Weather } from "./types";
 import { evaluate, returnForecast } from "./engine";
 import { dayOfWeek, fmtTemp, fmtWind, localStamp, nowStamp, stampToLocal } from "./format";
@@ -60,7 +61,7 @@ export function buildAlert(w: Weather, r: AlertRecord, trip: Trip, date: string,
   const at = trip === "ret" ? returnForecast(w, work) : w;
   const hour = at.hourly.find((h) => h.time === `${date}T${hm.slice(0, 2)}:00`);
   if (!hour) return null;
-  const v = verdict(hour, r.place.countryCode);
+  const v = verdict(hour, r.place.countryCode, at.hourly);
   if (v.tone === "ok") return null;
 
   const name = r.useName ? r.prefs.name.trim() : "";
@@ -75,7 +76,7 @@ export function buildAlert(w: Weather, r: AlertRecord, trip: Trip, date: string,
   } else {
     const when = trip === "leave" ? "when you leave" : "on your way home";
     title = name ? `${name}, ${lowerFirst(v.text)} ${when}` : `${v.text} ${when}`;
-    body = `${fmtTemp(hour.temp, r.units, true)}, feels ${fmtTemp(hour.feels, r.units, true)}. Rain ${hour.pop}%, gusts ${fmtWind(hour.gust, r.units)}.`;
+    body = `${fmtTemp(hour.temp, r.units, true)}, feels ${fmtTemp(hour.feels, r.units, true)}. ${isSnow(hour) ? "Snow" : "Rain"} ${hour.pop}%, gusts ${fmtWind(hour.gust, r.units)}.`;
   }
   return { title, body, tag: `${trip}-${date}`, url: `/?alert=${trip}`, trip, date };
 }
