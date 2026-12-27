@@ -280,7 +280,7 @@ function Main({ boot }: { boot: Boot }) {
             )}
             <Hourly w={weather} units={units} h12={h12} dark={isDarkSky(sky)} />
             <div className="stack">
-              <Tiles w={weather} units={units} h12={h12} />
+              <Tiles w={weather} units={units} h12={h12} country={place.countryCode ?? ""} sensitive={prefs.sensitive} />
               <Trips
                 w={weather}
                 work={work}

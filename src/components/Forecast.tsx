@@ -1,8 +1,9 @@
 "use client";
 import type { Coming } from "@/lib/comingup";
 import { fmtVisibility, visibilityNow } from "@/lib/fog";
-import type { Units, Weather } from "@/lib/types";
-import { aqiLabel, fmtDay, fmtTemp, fmtTime, fmtWind, localStamp, nowStamp, stampToLocal, toTemp, uvLabel } from "@/lib/format";
+import type { Sensitivity, Units, Weather } from "@/lib/types";
+import { highlight, type Highlight, type HighlightKind } from "@/lib/highlight";
+import { aqiLabel, fmtDay, fmtTemp, fmtTime, fmtWind, localStamp, minutesOf, nowStamp, stampToLocal, toTemp, uvLabel } from "@/lib/format";
 import { useEffect, useRef, useState } from "react";
 import { WeatherIcon } from "./WeatherIcon";
 import { DetailSheet, type Detail } from "./DetailSheets";
@@ -204,21 +205,98 @@ export function Daily({ w, units, dark = false }: { w: Weather; units: Units; da
   );
 }
 
+const hoursMins = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`);
+
+const HIGHLIGHT: Record<HighlightKind, { icon: string; detail?: Detail }> = {
+  storm: { icon: "M7 15a5 5 0 1 1 1-9.9A6 6 0 0 1 19 8a3.5 3.5 0 0 1 0 7M13 12l-3 5h4l-2 5" },
+  ice: { icon: "M12 2v20M4 7l16 10M20 7 4 17" },
+  snow: { icon: "M12 2v20M4 7l16 10M20 7 4 17" },
+  rain: { icon: "M12 3a9 9 0 0 1 9 9H3a9 9 0 0 1 9-9zM12 12v6a2 2 0 0 0 4 0" },
+  fog: { icon: "M4 9h16M3 13h14M6 17h15", detail: "visibility" },
+  wind: { icon: "M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8", detail: "wind" },
+  heat: { icon: "M10 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0z", detail: "feels" },
+  cold: { icon: "M10 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0z", detail: "feels" },
+  air: { icon: "M4 10h10a3 3 0 1 0-3-3M4 14h14a3 3 0 1 1-3 3M4 18h6", detail: "aqi" },
+  uv: { icon: "M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2", detail: "uv" },
+};
+
+/** The full-width tile when something stands out: what, when, and how it runs over the hours. */
+function HighlightTile({ item, day, h12, onDetail }: { item: Highlight; day?: Weather["daily"][number]; h12: boolean; onDetail: (d: Detail) => void }) {
+  const { icon, detail } = HIGHLIGHT[item.kind];
+  return (
+    <div className="tile tile--wide">
+      {detail && <InfoButton onClick={() => onDetail(detail)} label={`More about ${item.label.toLowerCase()}`} />}
+      <TileIcon d={icon} />
+      <span className="tile__label">{item.label} · next 12 hours</span>
+      <span className="tile__value">{item.title}</span>
+      <span className="tile__sub">{item.note}</span>
+      <span className="spark" aria-hidden="true">
+        {item.bars.map((b) => (
+          <span key={b.time} className={b.hit ? "is-hit" : undefined} style={{ height: `${b.height * 100}%` }} />
+        ))}
+      </span>
+      <span className="daylight__ends" aria-hidden="true">
+        <span>Now</span>
+        <span>{fmtTime(item.bars[item.bars.length - 1].time, h12, true)}</span>
+      </span>
+      {day && (
+        <button className="tile__more" onClick={() => onDetail("sun")}>
+          Sunrise {fmtTime(day.sunrise, h12)} · Sunset {fmtTime(day.sunset, h12)}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** A full-width tile: where the sun is between rising and setting. */
+function SunTile({ day, now, h12, onInfo }: { day: Weather["daily"][number]; now: number; h12: boolean; onInfo: () => void }) {
+  const rise = minutesOf(day.sunrise);
+  const set = minutesOf(day.sunset);
+  const done = Math.min(1, Math.max(0, (now - rise) / Math.max(1, set - rise)));
+  const note = now < rise ? `Sunrise in ${hoursMins(rise - now)}` : now < set ? `${hoursMins(set - now)} of light left` : "The sun has set";
+  return (
+    <div className="tile tile--wide">
+      <InfoButton onClick={onInfo} label="More about sunrise and sunset" />
+      <TileIcon d="M3 18h18M7 18a5 5 0 0 1 10 0M12 4v4M5 10l1.5 1.5M19 10l-1.5 1.5" />
+      <span className="tile__label">Daylight · {hoursMins(set - rise)}</span>
+      <span className="tile__value">{note}</span>
+      <span className="daylight" aria-hidden="true">
+        <span className="daylight__done" style={{ width: `${done * 100}%` }} />
+        {now >= rise && now < set && <span className="daylight__sun" style={{ left: `${done * 100}%` }} />}
+      </span>
+      <span className="daylight__ends">
+        <span>Sunrise {fmtTime(day.sunrise, h12)}</span>
+        <span>Sunset {fmtTime(day.sunset, h12)}</span>
+      </span>
+    </div>
+  );
+}
+
+function InfoButton({ onClick, label }: { onClick: () => void; label?: string }) {
+  return (
+    <button className="tile__info" onClick={onClick} aria-label={label}>
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="1.7" />
+        <path d="M12 11v5.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        <circle cx="12" cy="7.6" r="1.2" fill="currentColor" />
+      </svg>
+    </button>
+  );
+}
+
+function TileIcon({ d }: { d: string }) {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" className="tile__icon">
+      <path d={d} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 function Tile({ label, value, sub, icon, onInfo, infoLabel }: { label: string; value: string; sub?: string; icon: string; onInfo?: () => void; infoLabel?: string }) {
   return (
     <div className="tile">
-      {onInfo && (
-        <button className="tile__info" onClick={onInfo} aria-label={infoLabel}>
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-            <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="1.7" />
-            <path d="M12 11v5.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            <circle cx="12" cy="7.6" r="1.2" fill="currentColor" />
-          </svg>
-        </button>
-      )}
-      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" className="tile__icon">
-        <path d={icon} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+      {onInfo && <InfoButton onClick={onInfo} label={infoLabel} />}
+      <TileIcon d={icon} />
       <span className="tile__label">{label}</span>
       <span className="tile__value">{value}</span>
       {sub && <span className="tile__sub">{sub}</span>}
@@ -226,11 +304,12 @@ function Tile({ label, value, sub, icon, onInfo, infoLabel }: { label: string; v
   );
 }
 
-export function Tiles({ w, units, h12 }: { w: Weather; units: Units; h12: boolean }) {
+export function Tiles({ w, units, h12, country, sensitive }: { w: Weather; units: Units; h12: boolean; country: string; sensitive?: Sensitivity[] }) {
   const c = w.current;
   const today = w.daily[0];
   const uv = c.uv ?? today?.uvMax ?? 0;
   const vis = visibilityNow(w);
+  const top = highlight(w, country, units, h12, sensitive);
   const [open, setOpen] = useState<Detail | null>(null);
   const info = (which: Detail, what: string) => ({
     onInfo: () => {
@@ -240,7 +319,7 @@ export function Tiles({ w, units, h12 }: { w: Weather; units: Units; h12: boolea
     infoLabel: `More about ${what}`,
   });
   return (
-    <section className="card" aria-labelledby="tiles-h">
+    <section className="card card--tiles" aria-labelledby="tiles-h">
       <h2 id="tiles-h" className="card__title">
         Today in detail
       </h2>
@@ -265,14 +344,10 @@ export function Tiles({ w, units, h12 }: { w: Weather; units: Units; h12: boolea
           icon="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"
           {...info("visibility", "visibility")}
         />
-        {today && (
-          <Tile
-            label="Sunrise · Sunset"
-            value={fmtTime(today.sunrise, h12)}
-            sub={`Sets ${fmtTime(today.sunset, h12)}`}
-            icon="M3 18h18M7 18a5 5 0 0 1 10 0M12 4v4M5 10l1.5 1.5M19 10l-1.5 1.5"
-            {...info("sun", "sunrise and sunset")}
-          />
+        {top ? (
+          <HighlightTile item={top} day={today} h12={h12} onDetail={(d) => info(d, d).onInfo()} />
+        ) : (
+          today && <SunTile day={today} now={nowStamp(w.utcOffsetSeconds) % 1440} h12={h12} onInfo={info("sun", "sunrise and sunset").onInfo} />
         )}
       </div>
       {open && <DetailSheet which={open} w={w} units={units} h12={h12} onClose={() => setOpen(null)} />}
