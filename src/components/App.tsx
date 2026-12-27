@@ -10,7 +10,7 @@ import { store } from "@/lib/storage";
 import { ACTIVITIES, hasActivities, suggest, type ActivityPrefs } from "@/lib/activities";
 import { isLaunchCountry } from "@/lib/regions";
 import { dayOfWeek } from "@/lib/format";
-import { AskSheet } from "./AskSheet";
+import { AskButton, AskSheet } from "./AskSheet";
 import { ActivityCard, ActivityOffer, ActivitySheet } from "./ActivityCard";
 import { isStandalone, track } from "@/lib/analytics";
 import { Sky } from "./Sky";
@@ -266,11 +266,6 @@ function Main({ boot }: { boot: Boot }) {
                 </button>
               </div>
             )}
-            {isLaunchCountry(place.countryCode) && (
-              <button className="btn btn--primary ask-open" onClick={() => setSheet("ask")}>
-                Ask Forecasto
-              </button>
-            )}
             <ComingUp items={coming} />
             {al.offer && !!result?.recommendations.length && <AlertsCard al={al} prefs={prefs} h12={h12} />}
             <SeasonCard place={place} weather={weather} />
@@ -327,6 +322,8 @@ function Main({ boot }: { boot: Boot }) {
       ) : (
         <EmptyState status={status} onRetry={() => refresh(place, false)} onPlace={() => setSheet("place")} />
       )}
+
+      {weather && isLaunchCountry(place.countryCode) && <AskButton onOpen={() => setSheet("ask")} />}
 
       <InstallPrompt ready={!!weather && status !== "loading"} evt={evt} onUsed={() => setEvt(null)} />
 

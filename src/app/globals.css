@@ -2287,30 +2287,148 @@ a {
   opacity: 0.75;
 }
 
-.ask-open {
-  justify-self: stretch;
-  width: 100%;
+/* Bottom left, so it never covers the hero's figure, which sits bottom right. */
+.ask-fab {
+  position: fixed;
+  z-index: 15;
+  left: 16px;
+  bottom: calc(16px + var(--safe-b));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 20px 0 16px;
+  height: 52px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: var(--charcoal);
+  color: var(--paper);
+  font: inherit;
+  font-weight: 700;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
 }
+.ask-fab:active {
+  transform: scale(0.96);
+}
+.home__sheet {
+  padding-bottom: calc(84px + var(--safe-b));
+}
+/* Stay above the install banner while it is showing. */
+.has-install .ask-fab {
+  bottom: calc(128px + var(--safe-b));
+}
+
 .ask {
-  display: grid;
-  gap: 16px;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - 130px - var(--safe-b));
 }
-.ask__log,
+.ask__log {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-bottom: 16px;
+}
+.ask__hello {
+  margin: auto 0;
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+.ask__hello h3 {
+  margin: 6px 0 0;
+  font-size: 1.75rem;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.ask__hello p {
+  margin: 0;
+  color: var(--muted);
+}
 .ask__turn {
   display: grid;
-  gap: 8px;
+  gap: 10px;
+  animation: sheetup 0.3s ease both;
 }
 .ask__turn p {
   margin: 0;
-  padding: 10px 14px;
-  border-radius: 18px;
-  max-width: 86%;
-  border: 1px solid rgba(127, 127, 127, 0.3);
+  padding: 12px 16px;
+  border-radius: 20px;
+  line-height: 1.45;
 }
 .ask__q {
   justify-self: end;
+  max-width: 82%;
+  background: var(--charcoal);
+  color: var(--paper);
+  border-bottom-right-radius: 6px !important;
   font-weight: 600;
 }
+.ask__reply {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: 92%;
+}
+.ask__reply > svg,
+.ask__reply > img {
+  flex: none;
+}
 .ask__a {
-  justify-self: start;
+  background: var(--card);
+  border-bottom-left-radius: 6px !important;
+  box-shadow: 0 2px 12px rgba(31, 31, 31, 0.07);
+}
+.ask__choice {
+  display: flex;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--charcoal);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.ask__choice svg {
+  flex: none;
+  color: var(--accent-ink);
+}
+.ask__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.ask__grid .ask__choice {
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 20px;
+  line-height: 1.3;
+}
+/* Once talking, the questions dock at the bottom in one swipeable row. */
+.ask__dock {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  gap: 8px;
+  margin: 0 -20px;
+  padding: 12px 20px calc(12px + var(--safe-b));
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+}
+.ask__dock .ask__choice {
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+@media (min-width: 768px) {
+  .ask {
+    min-height: 60vh;
+  }
 }
