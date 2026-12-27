@@ -37,12 +37,19 @@ export async function POST(req: Request) {
     return json({ error: "Invalid settings" }, 400);
   const lead = LEADS.includes(b.lead) ? (b.lead as Lead) : 30;
 
+  // Work is optional. Anything malformed is treated as not set.
+  const wLat = num(b.work?.lat, -90, 90);
+  const wLon = num(b.work?.lon, -180, 180);
+  const wCc = typeof b.work?.countryCode === "string" && /^[A-Za-z]{2}$/.test(b.work.countryCode) ? b.work.countryCode.toUpperCase() : null;
+  const work = wLat !== null && wLon !== null && wCc ? { lat: Math.round(wLat * 100) / 100, lon: Math.round(wLon * 100) / 100, countryCode: wCc } : undefined;
+
   const id = recordId(sub.endpoint);
   const old = await getRecord(id);
   const rec: AlertRecord = {
     id,
     sub: { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } },
     place: { lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100, countryCode: cc },
+    work,
     prefs: { name: b.useName !== false && typeof p.name === "string" ? p.name.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 40) : "", modes, leave: p.leave, ret: p.ret, days },
     units: { temp: b.units?.temp === "f" ? "f" : "c", wind: b.units?.wind === "mph" ? "mph" : "kmh" },
     h12: b.h12 === true,

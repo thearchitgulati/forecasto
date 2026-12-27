@@ -1,6 +1,6 @@
 # Forecasto v3: smarter for your day (PRD)
 
-Status: **draft for review. Nothing here is built.** Items marked **Decided** came from the planning conversation; everything else is a proposal.
+Status: **release 1 is built on branch `v3-places-rating`, not released.** Items marked **Decided** came from the planning conversation; everything else is a proposal.
 
 ## Releases
 

@@ -5,6 +5,7 @@ import { conditionLabel, iconKind, isDarkSky, skyKind } from "@/lib/conditions";
 import { fmtTemp, fmtTime, minutesOf, nowStamp, stampToLocal } from "@/lib/format";
 import { uses12h } from "@/lib/regions";
 import { WeatherIcon } from "./WeatherIcon";
+import { Helpful } from "./Helpful";
 
 type Statement = { headline: string; emphasis: string; detail: string; footer: { label: string; value: string } };
 
@@ -195,6 +196,7 @@ export function Hero({
           <Outlined text={s.headline} word={s.emphasis} />
         </h1>
         <p className="hero__detail">{s.detail}</p>
+        {result && recs[0] && <Helpful key={`${result.targetDate}:${recs[0].id}`} id={recs[0].id} date={result.targetDate} />}
         {result && recs.length > 1 && (
           <ul className="also" aria-label="Also today">
             {recs.slice(1).map((r) => (

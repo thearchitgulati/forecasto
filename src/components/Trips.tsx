@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { Hour, Mode, Place, Prefs, Units, Weather } from "@/lib/types";
-import type { EngineResult } from "@/lib/engine";
+import { returnForecast, type EngineResult } from "@/lib/engine";
 import { dayOfWeek, fmtTemp, fmtTime, fmtWind, localStamp, minutesOf, nowStamp, stampToLocal } from "@/lib/format";
 import { LAUNCH_COUNTRIES } from "@/lib/regions";
 import { thresholdsFor } from "@/lib/regions";
@@ -26,13 +26,14 @@ function modesLabel(modes: Mode[]): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-function Trip({ label, at, hour, units, h12, country, dark }: { label: string; at: string; hour: Hour; units: Units; h12: boolean; country: string; dark: boolean }) {
+function Trip({ label, where, at, hour, units, h12, country, dark }: { label: string; where?: string; at: string; hour: Hour; units: Units; h12: boolean; country: string; dark: boolean }) {
   const v = verdict(hour, country);
   return (
     <div className="trip">
       <div className="trip__when">
         <span className="trip__label">{label}</span>
         <strong className="trip__time">{fmtTime(at, h12)}</strong>
+        {where && <span className="trip__where">{where}</span>}
       </div>
       <WeatherIcon code={hour.code} isDay={hour.isDay} size={44} onDark={dark} />
       <div className="trip__temp">
@@ -146,6 +147,9 @@ function TripsInfo({
 /** The weather at the two moments the user told us about: leaving and coming back. */
 export function Trips({
   w,
+  work,
+  workWeather,
+  workFailed,
   prefs,
   place,
   units,
@@ -155,6 +159,9 @@ export function Trips({
   onEdit,
 }: {
   w: Weather;
+  work: Place | null;
+  workWeather: Weather | null;
+  workFailed: boolean;
   prefs: Prefs;
   place: Place;
   units: Units;
@@ -171,9 +178,11 @@ export function Trips({
     result?.targetDate ??
     (now % 1440 > minutesOf(prefs.ret) + 60 ? stampToLocal(localStamp(`${today}T00:00`) + 1440).slice(0, 10) : today);
   const when = date === today ? "today" : "tomorrow";
-  const at = (hm: string) => w.hourly.find((h) => h.time === `${date}T${hm.slice(0, 2)}:00`);
+  const home = returnForecast(w, workWeather);
+  const atWork = home !== w; // the trip home really is using Work's forecast
+  const at = (hm: string, f = w) => f.hourly.find((h) => h.time === `${date}T${hm.slice(0, 2)}:00`);
   const out = at(prefs.leave);
-  const back = at(prefs.ret);
+  const back = at(prefs.ret, home);
   if (!out || !back) return null;
   const usual = prefs.days.includes(dayOfWeek(date));
   const updated = fmtTime(stampToLocal(nowStamp(w.utcOffsetSeconds, w.fetchedAt)), h12);
@@ -204,13 +213,14 @@ export function Trips({
         </div>
       </div>
       <div className="trips__list">
-        <Trip label="Leave" at={`${date}T${prefs.leave}`} hour={out} units={units} h12={h12} country={place.countryCode} dark={dark} />
-        <Trip label="Come back" at={`${date}T${prefs.ret}`} hour={back} units={units} h12={h12} country={place.countryCode} dark={dark} />
+        <Trip label="Leave" where={work ? place.name : undefined} at={`${date}T${prefs.leave}`} hour={out} units={units} h12={h12} country={place.countryCode} dark={dark} />
+        <Trip label="Come back" where={atWork ? work?.name : work ? place.name : undefined} at={`${date}T${prefs.ret}`} hour={back} units={units} h12={h12} country={place.countryCode} dark={dark} />
       </div>
       <p className="trips__foot">
         {[modesLabel(prefs.modes), daysLabel(prefs.days)].filter(Boolean).join(" · ")}
         {!usual && ` · Not one of your usual days`}
       </p>
+      {work && workFailed && <p className="trips__foot">Couldn’t load the weather at {work.name}, so the trip home uses {place.name}’s.</p>}
       {info && (
         <TripsInfo
           country={place.countryCode}

@@ -282,6 +282,11 @@ function hoursBetween(hours: Hour[], from: number, to: number): Hour[] {
   });
 }
 
+/** The forecast that applies to the trip home: Work's, when it is set and shares Home's time zone. */
+export function returnForecast(home: Weather, work: Weather | null | undefined): Weather {
+  return work && work.utcOffsetSeconds === home.utcOffsetSeconds ? work : home;
+}
+
 export function evaluate(
   weather: Weather,
   prefsIn: Partial<Prefs>,
@@ -289,6 +294,8 @@ export function evaluate(
   units: Units,
   h12: boolean,
   now = Date.now(),
+  /** Work's forecast, used for the trip home. Ignored if it is in another time zone. */
+  work: Weather | null = null,
 ): EngineResult | null {
   const t = thresholdsFor(countryCode);
   if (!t) return null; // outside launch countries: forecast only
@@ -314,13 +321,14 @@ export function evaluate(
   const base = dayStart(targetDate);
   const from = target === "today" ? nowS : base;
 
+  const retHourly = returnForecast(weather, work).hourly;
   let morning: Hour[];
   let ret: Hour[];
   let leaveStamp: number;
   if (commuteDay) {
     leaveStamp = base + leaveM;
     morning = leaveStamp + 30 < from ? [] : hoursBetween(weather.hourly, Math.max(leaveStamp - 30, from), leaveStamp + 30);
-    ret = hoursBetween(weather.hourly, Math.max(base + retM - 60, from), base + retM + 60);
+    ret = hoursBetween(retHourly, Math.max(base + retM - 60, from), base + retM + 60);
   } else {
     leaveStamp = Math.max(base + 7 * 60, from);
     morning = hoursBetween(weather.hourly, leaveStamp, base + 22 * 60);

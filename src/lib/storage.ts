@@ -13,6 +13,10 @@ const K = {
   units: "fc.units",
   onboarded: "fc.onboarded",
   weather: "fc.weather",
+  work: "fc.work",
+  workWeather: "fc.workWeather",
+  workDismissed: "fc.workDismissed",
+  rated: "fc.rated",
   installSnooze: "fc.installSnooze",
   anon: "fc.anon",
   lastOpen: "fc.lastOpen",
@@ -79,6 +83,20 @@ export const store = {
     return w && w.key === `${place.lat},${place.lon}` ? w.data : null;
   },
   setWeather: (place: Place, data: Weather) => write(K.weather, { key: `${place.lat},${place.lon}`, data }),
+
+  getWork: () => read<Place>(K.work),
+  setWork: (p: Place | null) => (p ? write(K.work, p) : [K.work, K.workWeather].forEach((k) => localStorage.removeItem(k))),
+  getWorkWeather: (place: Place) => {
+    const w = read<{ key: string; data: Weather }>(K.workWeather);
+    return w && w.key === `${place.lat},${place.lon}` ? w.data : null;
+  },
+  setWorkWeather: (place: Place, data: Weather) => write(K.workWeather, { key: `${place.lat},${place.lon}`, data }),
+  getWorkDismissed: () => read<boolean>(K.workDismissed) === true,
+  dismissWork: () => write(K.workDismissed, true),
+
+  /** Advice already rated, as "date:scenario". Only the latest few are kept. */
+  getRated: () => read<string[]>(K.rated) ?? [],
+  addRated: (key: string) => write(K.rated, [...(read<string[]>(K.rated) ?? []), key].slice(-20)),
 
   installSnoozedUntil: () => read<number>(K.installSnooze) ?? 0,
   snoozeInstall: (days = 7) => write(K.installSnooze, Date.now() + days * 86400_000),

@@ -16,7 +16,7 @@ export function availability(): Availability {
   return Notification.permission === "denied" ? "denied" : "ready";
 }
 
-export type SyncContext = { place: Place; prefs: Prefs; units: Units; h12: boolean; offset: number; alerts: AlertPrefs };
+export type SyncContext = { place: Place; work: Place | null; prefs: Prefs; units: Units; h12: boolean; offset: number; alerts: AlertPrefs };
 
 const toBytes = (b64: string) => {
   const pad = "=".repeat((4 - (b64.length % 4)) % 4);
@@ -54,6 +54,7 @@ export async function syncAlerts(sub: PushSubscription, c: SyncContext): Promise
     body: JSON.stringify({
       sub: { endpoint: j.endpoint, keys: j.keys },
       place: { lat: c.place.lat, lon: c.place.lon, countryCode: c.place.countryCode },
+      work: c.work ? { lat: c.work.lat, lon: c.work.lon, countryCode: c.work.countryCode } : null,
       offset: c.offset,
       prefs: { name: c.alerts.useName ? c.prefs.name : "", modes: c.prefs.modes, leave: c.prefs.leave, ret: c.prefs.ret, days: c.prefs.days },
       units: c.units,

@@ -3,7 +3,7 @@
 // trip verdict and rules engine, so a notification never disagrees with the home screen.
 
 import type { Mode, Units, Weather } from "./types";
-import { evaluate } from "./engine";
+import { evaluate, returnForecast } from "./engine";
 import { dayOfWeek, fmtTemp, fmtWind, localStamp, nowStamp, stampToLocal } from "./format";
 import { verdict } from "./verdict";
 
@@ -17,7 +17,8 @@ export type PushSub = { endpoint: string; keys: { p256dh: string; auth: string }
 export type AlertRecord = {
   id: string;
   sub: PushSub;
-  place: { lat: number; lon: number; countryCode: string }; // rounded to about 1 km
+  place: { lat: number; lon: number; countryCode: string }; // Home, rounded to about 1 km
+  work?: { lat: number; lon: number; countryCode: string }; // used for the trip home, when set
   prefs: { name: string; modes: Mode[]; leave: string; ret: string; days: number[] };
   units: Units;
   h12: boolean;
@@ -54,15 +55,16 @@ export function tripsDue(r: AlertRecord, nowMs: number, utcOffsetSeconds: number
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 /** The alert for one trip, or null when the day is fine (alerts only fire when it matters). */
-export function buildAlert(w: Weather, r: AlertRecord, trip: Trip, date: string, nowMs: number): AlertMessage | null {
+export function buildAlert(w: Weather, r: AlertRecord, trip: Trip, date: string, nowMs: number, work: Weather | null = null): AlertMessage | null {
   const hm = timeOf(r, trip);
-  const hour = w.hourly.find((h) => h.time === `${date}T${hm.slice(0, 2)}:00`);
+  const at = trip === "ret" ? returnForecast(w, work) : w;
+  const hour = at.hourly.find((h) => h.time === `${date}T${hm.slice(0, 2)}:00`);
   if (!hour) return null;
   const v = verdict(hour, r.place.countryCode);
   if (v.tone === "ok") return null;
 
   const name = r.useName ? r.prefs.name.trim() : "";
-  const res = evaluate(w, r.prefs, r.place.countryCode, r.units, r.h12, nowMs);
+  const res = evaluate(w, r.prefs, r.place.countryCode, r.units, r.h12, nowMs, work);
   const top = res?.recommendations[0];
 
   let title: string;

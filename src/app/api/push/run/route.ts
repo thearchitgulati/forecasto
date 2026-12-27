@@ -12,6 +12,12 @@ import { buildAlert, tripsDue, type AlertRecord } from "@/lib/alerts";
 const MAX_SENDS_PER_RUN = 200; // a bug must not be able to flood anyone
 const PREFILTER_SLACK_MIN = 90; // the stored UTC offset can be an hour out around a clock change
 
+const placeKey = (p: { lat: number; lon: number }) => `${p.lat},${p.lon}`;
+const forecast = (key: string) => {
+  const [lat, lon] = key.split(",").map(Number);
+  return cached("weather", key, 10 * 60_000, () => fetchWeather(lat, lon));
+};
+
 async function run(req: Request) {
   const url = new URL(req.url);
   const pause = url.searchParams.get("pause");
@@ -34,16 +40,15 @@ async function run(req: Request) {
   const candidates = records.filter((r) => tripsDue(r, now, r.offset, PREFILTER_SLACK_MIN).length > 0);
   const byPlace = new Map<string, AlertRecord[]>();
   for (const r of candidates) {
-    const k = `${r.place.lat},${r.place.lon}`;
+    const k = placeKey(r.place);
     byPlace.set(k, [...(byPlace.get(k) ?? []), r]);
   }
 
   const tally = { checked: records.length, candidates: candidates.length, places: byPlace.size, due: 0, sent: 0, gone: 0, failed: 0, dry: 0, quiet: 0, capped: 0 };
   for (const [k, group] of byPlace) {
-    const [lat, lon] = k.split(",").map(Number);
     let w;
     try {
-      w = await cached("weather", k, 10 * 60_000, () => fetchWeather(lat, lon));
+      w = await forecast(k);
     } catch {
       tally.failed += group.length; // no forecast, no alert: never guess
       continue;
@@ -51,7 +56,9 @@ async function run(req: Request) {
     for (const r of group) {
       for (const { trip, date } of tripsDue(r, now, w.utcOffsetSeconds)) {
         tally.due++;
-        const msg = buildAlert(w, r, trip, date, now);
+        // Work's forecast is only fetched when a trip home is due. If it fails, Home's is used.
+        const work = trip === "ret" && r.work ? await forecast(placeKey(r.work)).catch(() => null) : null;
+        const msg = buildAlert(w, r, trip, date, now, work);
         if (!msg) {
           tally.quiet++; // the day is fine: say nothing
           continue;

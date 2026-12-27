@@ -1,10 +1,10 @@
 // Daily alert totals: which actions are counted. Only numbers are kept, never who did what.
 
-export const COUNTS = ["card_shown", "turn_on_tap", "permission_denied", "enabled", "disabled", "sent", "opened", "rated_useful", "rated_not_useful"] as const;
-export type Count = (typeof COUNTS)[number];
+export const COUNTS = ["card_shown", "turn_on_tap", "permission_denied", "enabled", "disabled", "sent", "opened", "rated_useful", "rated_not_useful", "advice_shown", "work_added", "work_removed"] as const;
+export type Count = (typeof COUNTS)[number] | `advice_${"yes" | "no"}:${string}`;
 
 /** The total an app event adds to, if any. */
-export function countFor(event: string, result?: unknown): Count | null {
+export function countFor(event: string, result?: unknown, id?: unknown): Count | null {
   switch (event) {
     case "alerts_card_shown":
       return "card_shown";
@@ -20,6 +20,15 @@ export function countFor(event: string, result?: unknown): Count | null {
       return "opened";
     case "alert_rated":
       return result === "useful" ? "rated_useful" : result === "not_useful" ? "rated_not_useful" : null;
+    case "recommendation_shown":
+      return "advice_shown";
+    case "work_added":
+      return "work_added";
+    case "work_removed":
+      return "work_removed";
+    case "advice_rated":
+      // One total per scenario, such as advice_no:R1, to show which advice is wrong.
+      return (result === "yes" || result === "no") && typeof id === "string" && /^[A-Z]\d$/.test(id) ? `advice_${result}:${id}` : null;
     default:
       return null;
   }
