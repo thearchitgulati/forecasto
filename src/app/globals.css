@@ -2376,9 +2376,53 @@ a {
   flex: none;
 }
 .ask__a {
+  white-space: pre-line;
   background: var(--card);
   border-bottom-left-radius: 6px !important;
   box-shadow: 0 2px 12px rgba(31, 31, 31, 0.07);
+}
+/* Clears the docked questions when scrolling to the newest line. */
+.ask__end {
+  scroll-margin-bottom: calc(96px + var(--safe-b));
+}
+.ask__turn p.ask__dots {
+  display: flex;
+  gap: 5px;
+  padding: 17px 16px;
+}
+.ask__dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+  animation: askdot 1s ease-in-out infinite;
+}
+.ask__dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.ask__dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes askdot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-4px);
+  }
+}
+.ask__a--typing::after {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.15em;
+  background: var(--accent);
 }
 .ask__choice {
   display: flex;

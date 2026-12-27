@@ -9,7 +9,9 @@ import { comingUp } from "./comingup";
 import { suggest, hasActivities, type ActivityPrefs } from "./activities";
 import { fmtTemp, fmtTime, localStamp, nowStamp, stampToLocal } from "./format";
 
-export type QuestionId = "wear" | "umbrella" | "leave" | "home" | "tomorrow" | "ahead" | "air" | "activity";
+export type QuestionId = "wear" | "umbrella" | "leave" | "home" | "today" | "tomorrow" | "ahead" | "air" | "activity";
+/** The day the conversation is about. Follow-up questions stay on it until another day is asked for. */
+export type Day = "today" | "tomorrow";
 
 export const QUESTIONS: Record<QuestionId, string> = {
   leave: "Should I leave earlier or later?",
@@ -17,6 +19,7 @@ export const QUESTIONS: Record<QuestionId, string> = {
   wear: "What should I wear?",
   umbrella: "Do I need an umbrella?",
   ahead: "Anything coming up?",
+  today: "What about today?",
   tomorrow: "How does tomorrow look?",
   air: "Is the air okay?",
   activity: "When should I go out?",
@@ -33,44 +36,90 @@ export type AskContext = {
   now: number;
 };
 
-/** The questions worth offering right now. */
-export function questionsFor(c: AskContext): QuestionId[] {
-  const hour = new Date(c.now + c.w.utcOffsetSeconds * 1000).getUTCHours();
-  const first: QuestionId[] = hour < 12 ? ["leave", "wear", "umbrella", "home"] : hour < 19 ? ["home", "umbrella", "tomorrow", "wear"] : ["tomorrow", "ahead", "wear", "umbrella"];
-  const all: QuestionId[] = [...first, "ahead", "leave", "home", "tomorrow", "air", "activity"];
-  return [...new Set(all)].filter((q) => (q !== "activity" || hasActivities(c.activities)) && (q !== "air" || c.w.aqiAvailable));
+/** The questions about one particular day, as opposed to "what's ahead" or "right now". */
+const DAILY: QuestionId[] = ["leave", "home", "wear", "umbrella"];
+
+/** The question as worded in a conversation about that day. */
+export function labelFor(q: QuestionId, day: Day): string {
+  const text = QUESTIONS[q];
+  return day === "tomorrow" && DAILY.includes(q) ? text.replace("?", " tomorrow?") : text;
 }
 
-/** The trip hours still ahead: today's, or tomorrow's once today's have passed. */
-function trips(c: AskContext) {
+/** The day the conversation is on once this has been asked. */
+export const dayAfter = (q: QuestionId, day: Day): Day => (q === "today" || q === "tomorrow" ? q : day);
+
+/** Where a conversation starts: today, or tomorrow once today's trips have passed. */
+export const startingDay = (c: AskContext): Day => trips(c).day;
+
+/** The questions worth offering right now. Ones already answered for this day drop out. */
+export function questionsFor(c: AskContext, day: Day = startingDay(c), asked: string[] = []): QuestionId[] {
+  const hour = new Date(c.now + c.w.utcOffsetSeconds * 1000).getUTCHours();
+  const first: QuestionId[] =
+    day !== startingDay(c)
+      ? ["umbrella", "wear", "leave", "home"]
+      : hour < 12 ? ["leave", "wear", "umbrella", "home"] : hour < 19 ? ["home", "umbrella", "tomorrow", "wear"] : ["tomorrow", "ahead", "wear", "umbrella"];
+  const all: QuestionId[] = [...first, day === "today" ? "tomorrow" : "today", "ahead", "leave", "home", "air", "activity"];
+  const offered = [...new Set(all)].filter(
+    (q) =>
+      (q !== "activity" || hasActivities(c.activities)) &&
+      (q !== "air" || c.w.aqiAvailable) &&
+      // Today is only worth going back to while its trips are still ahead.
+      (q !== "today" || (day === "tomorrow" && startingDay(c) === "today")) &&
+      // Tomorrow drops out once the talk has moved there, but is always on the opening screen.
+      (q !== "tomorrow" || day === "today" || !asked.length),
+  );
+  const fresh = offered.filter((q) => !asked.includes(labelFor(q, day)));
+  return fresh.length ? fresh : offered;
+}
+
+/** The trip hours for a day. By default the ones still ahead. */
+function trips(c: AskContext, want?: Day) {
   const nowS = nowStamp(c.w.utcOffsetSeconds, c.now);
   const today = stampToLocal(nowS).slice(0, 10);
   const tomorrow = stampToLocal(localStamp(`${today}T00:00`) + 1440).slice(0, 10);
   const home = returnForecast(c.w, c.work);
   const hourAt = (w: Weather, date: string, hm: string) => w.hourly.find((h) => h.time === `${date}T${hm.slice(0, 2)}:00`);
   const later = (date: string, hm: string) => localStamp(`${date}T${hm}`) >= nowS - 30;
-  const date = later(today, c.prefs.ret) ? today : tomorrow;
+  const date = want === "tomorrow" ? tomorrow : want === "today" || later(today, c.prefs.ret) ? today : tomorrow;
+  const day: Day = date === today ? "today" : "tomorrow";
   return {
     nowS,
     date,
-    day: date === today ? "today" : "tomorrow",
+    day,
     out: later(date, c.prefs.leave) ? hourAt(c.w, date, c.prefs.leave) : undefined,
     back: hourAt(home, date, c.prefs.ret),
     home,
+    today,
     tomorrow,
   };
 }
 
-export function answer(q: QuestionId, c: AskContext): string {
+export function answer(q: QuestionId, c: AskContext, day?: Day): string {
   const t = thresholdsFor(c.country, c.prefs.sensitive);
   if (!t) return "I can only answer for the US, Canada, the UK, Australia and India so far.";
-  const x = trips(c);
+  const x = trips(c, day);
   const at = (h: Hour) => fmtTime(h.time, c.h12, true);
   const temp = (v: number) => fmtTemp(v, c.units);
   const hours = [x.out, x.back].filter((h): h is Hour => !!h);
-  if (!hours.length && q !== "ahead" && q !== "activity") return "I don’t have the forecast for your trips yet. Try refreshing.";
+  if (!hours.length && DAILY.includes(q)) return "I don’t have the forecast for your trips yet. Try refreshing.";
   const read = (h: Hour, w: Weather) => verdict(h, c.country, w.hourly, c.prefs.sensitive).text;
-  const rec = () => evaluate(c.w, c.prefs, c.country, c.units, c.h12, c.now, c.work)?.recommendations[0];
+  // Asking about tomorrow while today is still on: read the advice as of tomorrow's midnight.
+  const ahead = x.day === "tomorrow" && startingDay(c) === "today";
+  const asOf = ahead ? (localStamp(`${x.tomorrow}T00:00`) * 60 - c.w.utcOffsetSeconds) * 1000 : c.now;
+  const rec = () => {
+    const r = evaluate(c.w, c.prefs, c.country, c.units, c.h12, asOf, c.work)?.recommendations[0];
+    return r && ahead ? r.detail.replace(/today/g, "tomorrow").replace(/tonight/g, "tomorrow night") : r?.detail;
+  };
+  const daySummary = (date: string, name: Day) => {
+    const d = c.w.daily.find((v) => v.date === date);
+    if (!d) return `I don’t have ${name}’s forecast yet.`;
+    const big = comingUp(c.w, c.country, c.units, c.h12, x.nowS).find((i) => i.date === date);
+    const news = big ? ` ${big.title}, ${big.detail.charAt(0).toLowerCase()}${big.detail.slice(1)}` : " Nothing that should change your plans.";
+    // Today's rain chance counts only what's left of the day, not rain that has already passed.
+    const left = c.w.hourly.filter((h) => h.time.startsWith(date) && localStamp(h.time) >= x.nowS - 30);
+    const pop = name === "today" && left.length ? Math.max(...left.map((h) => h.pop)) : d.pop;
+    return `${name === "today" ? "Today" : "Tomorrow"}: ${temp(d.min)} to ${temp(d.max)}, ${pop}% chance of rain${name === "today" ? " from now" : ""}.${news}`;
+  };
 
   switch (q) {
     case "wear": {
@@ -82,7 +131,15 @@ export function answer(q: QuestionId, c: AskContext): string {
     }
     case "umbrella": {
       const peak = hours.reduce((m, h) => (h.pop > m.pop ? h : m));
-      if (peak.pop < t.rainPossible) return `No. The chance of rain on your trips ${x.day} is ${peak.pop}% at most.`;
+      if (peak.pop < t.rainPossible) {
+        // Dry trips don't mean a dry day: say so, or it contradicts the day's summary.
+        const other = c.w.hourly.find((h) => {
+          const hour = Number(h.time.slice(11, 13));
+          return h.time.startsWith(x.date) && localStamp(h.time) >= x.nowS - 30 && hour >= 6 && hour <= 22 && h.pop >= t.rainLikely;
+        });
+        if (other) return `Not for your trips ${x.day} (${peak.pop}% at most), but rain is likely around ${at(other)}. Take one if you’re out then.`;
+        return `No. The chance of rain on your trips ${x.day} is ${peak.pop}% at most.`;
+      }
       return `Yes. There’s a ${peak.pop}% chance around ${at(peak)} ${x.day}.`;
     }
     case "home": {
@@ -92,25 +149,24 @@ export function answer(q: QuestionId, c: AskContext): string {
     }
     case "leave": {
       const r = rec();
-      if (r) return r.detail;
+      // Only advice about timing answers this. Anything else is passed on, but not as a new time.
+      if (r) return /Leave \d+ minutes|leave after|go later|until they pass/i.test(r) ? r : `I’d keep your usual time. ${r}`;
       const h = x.out ?? hours[0];
       return `No need to change. ${at(h)} ${x.day} looks fine.`;
     }
-    case "tomorrow": {
-      const d = c.w.daily.find((v) => v.date === x.tomorrow);
-      if (!d) return "I don’t have tomorrow’s forecast yet.";
-      const big = comingUp(c.w, c.country, c.units, c.h12, x.nowS).find((i) => i.date === x.tomorrow);
-      return `${temp(d.min)} to ${temp(d.max)}, ${d.pop}% chance of rain.${big ? ` ${big.title}: ${big.detail.charAt(0).toLowerCase()}${big.detail.slice(1)}` : " Nothing that should change your plans."}`;
-    }
+    case "today":
+      return daySummary(x.today, "today");
+    case "tomorrow":
+      return daySummary(x.tomorrow, "tomorrow");
     case "ahead": {
       const items = comingUp(c.w, c.country, c.units, c.h12, x.nowS);
-      return items.length ? items.map((i) => `${i.when}: ${i.title.toLowerCase()}. ${i.detail}`).join(" ") : "Nothing in the next few days that should change your plans.";
+      return items.length ? items.map((i) => `${i.when}: ${i.title.toLowerCase()}. ${i.detail}`).join("\n") : "Nothing in the next few days that should change your plans.";
     }
     case "air": {
       const now = c.w.current.aqi;
       if (now === null) return "I don’t have an air reading here.";
       const level = now <= 50 ? "good" : now <= 100 ? "fair" : now <= 150 ? "poor for sensitive people" : "unhealthy";
-      return `It’s ${level} right now (AQI ${Math.round(now)}).${now >= t.aqi ? " Keep hard effort outdoors short." : ""}`;
+      return `The air is ${level} right now (AQI ${Math.round(now)}).${now >= t.aqi ? " Keep hard effort outdoors short." : ""}`;
     }
     case "activity": {
       const s = suggest(c.w, c.activities, c.country, c.units, c.h12, x.nowS, c.prefs.sensitive);

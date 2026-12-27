@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answer, questionsFor, type AskContext } from "./ask";
+import { answer, dayAfter, labelFor, questionsFor, type AskContext } from "./ask";
 import { DEFAULT_PREFS } from "./engine";
 import type { Hour, Weather } from "./types";
 
@@ -35,5 +35,39 @@ describe("assistant", () => {
     expect(questionsFor(ctx(calm))[0]).toBe("leave");
     expect(answer("ahead", ctx(calm))).toBe("Nothing in the next few days that should change your plans.");
     expect(answer("wear", ctx(calm, { country: "FR" }))).toContain("so far");
+  });
+  it("keeps follow-ups on the day being talked about", () => {
+    const wetTomorrow = [...day("2026-12-28"), ...day("2026-12-29", () => ({ pop: 100, precip: 2, code: 63 }))];
+    const c = ctx(wetTomorrow);
+    const on = dayAfter("tomorrow", "today");
+    expect(on).toBe("tomorrow");
+    expect(dayAfter("umbrella", on)).toBe("tomorrow");
+    expect(dayAfter("air", on)).toBe("tomorrow");
+    expect(labelFor("umbrella", on)).toBe("Do I need an umbrella tomorrow?");
+    expect(answer("umbrella", c, on)).toBe("Yes. There’s a 100% chance around 8 AM tomorrow.");
+    expect(answer("wear", c, on)).toContain("tomorrow");
+    expect(answer("home", c, on)).toContain("6 PM tomorrow");
+    expect(answer("leave", c, on)).not.toContain("today");
+    expect(answer("umbrella", c, "today")).toContain("today");
+  });
+  it("offers a way back to today and drops what was answered", () => {
+    const next = questionsFor(ctx(calm), "tomorrow", ["Do I need an umbrella tomorrow?"]);
+    expect(next).toContain("today");
+    expect(next).not.toContain("tomorrow");
+    expect(next).not.toContain("umbrella");
+    expect(questionsFor(ctx(calm, { now: Date.parse("2026-12-28T22:00Z") }), "tomorrow")).not.toContain("today");
+    expect(questionsFor(ctx(calm, { now: Date.parse("2026-12-28T22:00Z") }))[0]).toBe("tomorrow");
+  });
+  it("does not call a day dry when only the trips are", () => {
+    const noonRain = [...day("2026-12-28", (h) => (h === 13 ? { pop: 80 } : {})), ...day("2026-12-29")];
+    expect(answer("umbrella", ctx(noonRain))).toContain("rain is likely around 1 PM");
+  });
+  it("answers the timing question, not just the day's top advice", () => {
+    const cold = [...day("2026-12-28", () => ({ temp: 4, feels: 3 })), ...day("2026-12-29", () => ({ temp: 4, feels: 3 }))];
+    expect(answer("leave", ctx(cold, { country: "GB" }))).toMatch(/^I’d keep your usual time\./);
+  });
+  it("leaves rain that has passed out of the rest of today", () => {
+    const earlier = [...day("2026-12-28", (h) => (h === 2 ? { pop: 98 } : {})), ...day("2026-12-29")];
+    expect(answer("today", ctx(earlier))).toContain("0% chance of rain from now");
   });
 });
