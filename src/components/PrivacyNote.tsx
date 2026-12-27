@@ -9,6 +9,7 @@ export function PrivacyNote({ onClose }: { onClose: () => void }) {
         <ul>
           <li>Your name, how you travel and your times stay in this browser. They’re never sent to us, unless you turn on alerts (see below).</li>
           <li>To get the forecast, our server receives your home and work places rounded to about 1 km, never your exact position.</li>
+          <li>If you add activities, they and your usual times stay in this browser. We only count totals, such as how many people added running.</li>
           <li>A small cookie remembers your place and units. Nothing else.</li>
           <li>We count daily users with a random ID that isn’t linked to you, your place or your habits.</li>
           <li>“Reset my data” in settings deletes everything Forecasto has stored on this device, and your alert record if you have one.</li>

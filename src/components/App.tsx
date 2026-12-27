@@ -7,6 +7,10 @@ import { isDarkSky, skyKind } from "@/lib/conditions";
 import { fmtTime, nowStamp, stampToLocal } from "@/lib/format";
 import { comingUp } from "@/lib/comingup";
 import { store } from "@/lib/storage";
+import { ACTIVITIES, hasActivities, suggest, type ActivityPrefs } from "@/lib/activities";
+import { isLaunchCountry } from "@/lib/regions";
+import { dayOfWeek } from "@/lib/format";
+import { ActivityCard, ActivityOffer, ActivitySheet } from "./ActivityCard";
 import { isStandalone, track } from "@/lib/analytics";
 import { Sky } from "./Sky";
 import { Onboarding } from "./Onboarding";
@@ -71,9 +75,11 @@ function Main({ boot }: { boot: Boot }) {
   const [status, setStatus] = useState<Status>(
     !boot.weather ? "loading" : Date.now() - boot.weather.fetchedAt < STALE_MS ? "ok" : "refreshing",
   );
-  const [sheet, setSheet] = useState<"none" | "settings" | "place" | "work">("none");
+  const [sheet, setSheet] = useState<"none" | "settings" | "place" | "work" | "activities">("none");
   const [work, setWorkState] = useState<Place | null>(() => store.getWork());
   const [workDismissed, setWorkDismissed] = useState(() => store.getWorkDismissed());
+  const [activities, setActivitiesState] = useState<ActivityPrefs>(() => store.getActivities());
+  const [activitiesDismissed, setActivitiesDismissed] = useState(() => store.getActivitiesDismissed());
   const [tick, setTick] = useState(0);
   const inflight = useRef<AbortController | null>(null);
   const { evt, setEvt } = useInstall();
@@ -151,6 +157,15 @@ function Main({ boot }: { boot: Boot }) {
     store.setWork(p);
     track(p ? "work_added" : "work_removed");
   };
+  const setActivities = (next: ActivityPrefs) => {
+    for (const a of ACTIVITIES) {
+      const had = !!activities[a.id]?.length;
+      const has = !!next[a.id]?.length;
+      if (had !== has) track(has ? "activity_added" : "activity_removed", { ids: a.id });
+    }
+    setActivitiesState(next);
+    store.setActivities(next);
+  };
   const setPrefs = (p: Prefs) => {
     setPrefsState(p);
     store.setPrefs(p);
@@ -170,6 +185,10 @@ function Main({ boot }: { boot: Boot }) {
 
   const coming = weather && place ? comingUp(weather, place.countryCode, units, h12, nowStamp(weather.utcOffsetSeconds)) : [];
 
+  const placeNow = weather ? nowStamp(weather.utcOffsetSeconds) : 0;
+  const today = weather ? stampToLocal(placeNow).slice(0, 10) : "";
+  const suggestions = weather && place ? suggest(weather, activities, place.countryCode, units, h12, placeNow) : [];
+
   // Analytics: one app_open per session, and what the hero showed.
   const opened = useRef(false);
   const lastShown = useRef("");
@@ -179,6 +198,8 @@ function Main({ boot }: { boot: Boot }) {
       opened.current = true;
       const { returning } = store.firstOpenToday();
       track("app_open", { mode: isStandalone() ? "installed" : "browser", region: place.countryCode, visit: returning ? "returning" : "new" });
+      const day = stampToLocal(nowStamp(weather.utcOffsetSeconds)).slice(0, 10);
+      if (hasActivities(store.getActivities()) && !prefs.days.includes(dayOfWeek(day))) track("activity_dayoff_open");
     }
     if (!result) return;
     const sig = `${result.targetDate}:${result.recommendations.map((r) => r.id).join(",")}`;
@@ -187,7 +208,7 @@ function Main({ boot }: { boot: Boot }) {
     if (result.recommendations.length)
       track("recommendation_shown", { ids: result.recommendations.map((r) => r.id).join(","), count: result.recommendations.length });
     else track("all_clear_shown");
-  }, [weather, place, onboarded, result]);
+  }, [weather, place, onboarded, result, prefs.days]);
 
   if (!onboarded || !place) {
     return (
@@ -273,6 +294,16 @@ function Main({ boot }: { boot: Boot }) {
                 onEdit={() => setSheet("settings")}
               />
             </div>
+            <ActivityCard items={suggestions} date={today} onEdit={() => setSheet("activities")} />
+            {isLaunchCountry(place.countryCode) && !hasActivities(activities) && !activitiesDismissed && !(al.offer && result?.recommendations.length) && !(!work && !workDismissed) && (
+              <ActivityOffer
+                onAdd={() => setSheet("activities")}
+                onDismiss={() => {
+                  store.dismissActivities();
+                  setActivitiesDismissed(true);
+                }}
+              />
+            )}
             <Daily w={weather} units={units} dark={isDarkSky(sky)} />
             <footer className="credits">
               <span>
@@ -308,6 +339,8 @@ function Main({ boot }: { boot: Boot }) {
           workElsewhere={!!weather && !!workForecast.data && returnForecast(weather, workForecast.data) === weather}
           onChangeWork={() => setSheet("work")}
           onRemoveWork={() => setWork(null)}
+          activities={activities}
+          onActivities={setActivities}
           onReset={() => {
             // Alerts keep a record on our server: delete it before wiping the browser.
             (al.alerts.on ? al.disable() : Promise.resolve()).finally(() => {
@@ -317,6 +350,7 @@ function Main({ boot }: { boot: Boot }) {
           }}
         />
       )}
+      {sheet === "activities" && <ActivitySheet value={activities} onChange={setActivities} onClose={() => setSheet("none")} />}
       {sheet === "work" && (
         <PlaceSheet
           title={work ? "Change work" : "Add work"}

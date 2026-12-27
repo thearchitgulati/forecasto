@@ -4,6 +4,8 @@ import { sendTest } from "@/lib/push";
 import type { Place, Prefs, Units } from "@/lib/types";
 import { isLaunchCountry } from "@/lib/regions";
 import { Sheet } from "./Sheet";
+import { ActivityPicker } from "./ActivityCard";
+import type { ActivityPrefs } from "@/lib/activities";
 import { ModePicker, TimesPicker } from "./PrefControls";
 import { PrivacyNote } from "./PrivacyNote";
 import { detectPlatform, InstallInstructions, type BIPEvent } from "./Install";
@@ -132,7 +134,11 @@ export function Settings({
   onChangeWork,
   onRemoveWork,
   onReset,
+  activities,
+  onActivities,
 }: {
+  activities: ActivityPrefs;
+  onActivities: (a: ActivityPrefs) => void;
   work: Place | null;
   workElsewhere: boolean;
   onChangeWork: () => void;
@@ -223,6 +229,14 @@ export function Settings({
             <TimesPicker prefs={prefs} onChange={onPrefs} showDays />
           </div>
         </section>
+
+        {isLaunchCountry(place.countryCode) && (
+          <section>
+            <h3>Activities</h3>
+            <p className="muted small">Pick when you usually go to see the best time. Morning is 5 to 9, midday 11 to 2, evening 5 to 9.</p>
+            <ActivityPicker value={activities} onChange={onActivities} />
+          </section>
+        )}
 
         {al.enabled && <AlertsSection al={al} prefs={prefs} />}
 

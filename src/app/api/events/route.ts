@@ -30,6 +30,9 @@ const EVENTS = new Set([
   "advice_rated",
   "work_added",
   "work_removed",
+  "activity_added",
+  "activity_removed",
+  "activity_dayoff_open",
 ]);
 
 const ALLOWED_PROPS = new Set(["mode", "region", "visit", "method", "step", "result", "count", "ids", "platform", "units", "metric", "trip", "lead"]);

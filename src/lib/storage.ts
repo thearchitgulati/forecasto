@@ -6,6 +6,7 @@
 import type { Place, Prefs, Units, Weather } from "./types";
 import { DEFAULT_PREFS } from "./engine";
 import type { Lead } from "./alerts";
+import type { ActivityPrefs } from "./activities";
 
 const K = {
   prefs: "fc.prefs",
@@ -18,6 +19,8 @@ const K = {
   workWeather: "fc.workWeather",
   workDismissed: "fc.workDismissed",
   rated: "fc.rated",
+  activities: "fc.activities",
+  activitiesDismissed: "fc.activitiesDismissed",
   installSnooze: "fc.installSnooze",
   anon: "fc.anon",
   lastOpen: "fc.lastOpen",
@@ -97,6 +100,11 @@ export const store = {
   setWorkWeather: (place: Place, data: Weather) => write(K.workWeather, { key: `${place.lat},${place.lon}`, data }),
   getWorkDismissed: () => read<boolean>(K.workDismissed) === true,
   dismissWork: () => write(K.workDismissed, true),
+
+  getActivities: () => read<ActivityPrefs>(K.activities) ?? {},
+  setActivities: (a: ActivityPrefs) => write(K.activities, a),
+  getActivitiesDismissed: () => read<boolean>(K.activitiesDismissed) === true,
+  dismissActivities: () => write(K.activitiesDismissed, true),
 
   /** Advice already rated, as "date:scenario". Only the latest few are kept. */
   getRated: () => read<string[]>(K.rated) ?? [],
