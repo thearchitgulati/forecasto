@@ -27,6 +27,9 @@ const EVENTS = new Set([
   "alerts_disabled",
   "alert_opened",
   "alert_rated",
+  "advice_rated",
+  "work_added",
+  "work_removed",
 ]);
 
 const ALLOWED_PROPS = new Set(["mode", "region", "visit", "method", "step", "result", "count", "ids", "platform", "units", "metric", "trip", "lead"]);
@@ -42,7 +45,7 @@ export async function POST(req: Request) {
       if (ALLOWED_PROPS.has(k) && (typeof v === "string" || typeof v === "number")) props[k] = typeof v === "string" ? v.slice(0, 64) : v;
     }
     console.log(JSON.stringify({ t: new Date().toISOString(), event: body.event, id, props }));
-    const count = countFor(body.event, props.result);
+    const count = countFor(body.event, props.result, props.ids);
     if (count) await bump(count);
     return new Response(null, { status: 204 });
   } catch {

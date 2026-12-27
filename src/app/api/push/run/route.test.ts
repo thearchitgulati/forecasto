@@ -20,6 +20,7 @@ vi.mock("@/lib/server/openmeteo", () => ({ fetchWeather: vi.fn(async () => ({ ut
 vi.mock("@/lib/alerts", () => alerts);
 
 import { GET } from "./route";
+import { fetchWeather } from "@/lib/server/openmeteo";
 
 const CRON = "c".repeat(64);
 const ADMIN = "a".repeat(64);
@@ -50,6 +51,16 @@ describe("scheduler endpoint", () => {
   it("cannot be paused at all while no admin secret is set", async () => {
     vi.stubEnv("ADMIN_SECRET", "");
     expect((await call("", "?pause=1")).status).toBe(401);
+  });
+  it("fetches Work's forecast for the trip home only", async () => {
+    sendPush.mockResolvedValue("sent");
+    const record = { id: "1", sub: {}, place: { lat: 10, lon: 20 }, work: { lat: 30, lon: 40 }, offset: 0, sent: {} };
+    store.allRecords.mockResolvedValue([record]);
+    await call(CRON);
+    expect(fetchWeather).not.toHaveBeenCalledWith(30, 40);
+    alerts.tripsDue.mockReturnValue([{ trip: "ret", date: "2026-12-26" }]);
+    await call(CRON);
+    expect(fetchWeather).toHaveBeenCalledWith(30, 40);
   });
   it("answers 200 when the send works and 502 when it fails", async () => {
     sendPush.mockResolvedValue("sent");

@@ -125,3 +125,24 @@ describe("buildAlert", () => {
     expect(buildAlert({ ...weather(), hourly: [] }, record(), "leave", DAY, at("07:35"))).toBeNull();
   });
 });
+
+describe("Home and Work", () => {
+  const rainy = weather(rainAt18);
+  const dry = weather(() => ({}));
+
+  it("judges the trip home by Work's forecast", () => {
+    expect(buildAlert(dry, record(), "ret", DAY, at("17:35"))).toBeNull();
+    expect(buildAlert(dry, record(), "ret", DAY, at("17:35"), rainy)).not.toBeNull();
+    expect(buildAlert(rainy, record(), "ret", DAY, at("17:35"), dry)).toBeNull();
+  });
+
+  it("leaves the morning trip on Home's forecast", () => {
+    const wetMorning = weather((t) => (t === `${DAY}T08:00` ? { pop: 90, precip: 2, code: 63 } : {}));
+    expect(buildAlert(dry, record(), "leave", DAY, at("07:35"), wetMorning)).toBeNull();
+  });
+
+  it("ignores Work in another time zone", () => {
+    const elsewhere = { ...rainy, utcOffsetSeconds: dry.utcOffsetSeconds + 3600 };
+    expect(buildAlert(dry, record(), "ret", DAY, at("17:35"), elsewhere)).toBeNull();
+  });
+});

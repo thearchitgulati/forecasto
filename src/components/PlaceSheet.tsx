@@ -5,11 +5,11 @@ import { locate, type LocateError } from "@/lib/locate";
 import { Sheet } from "./Sheet";
 import { CitySearch } from "./CitySearch";
 
-export function PlaceSheet({ onClose, onPick }: { onClose: () => void; onPick: (p: Place, method: "location" | "search") => void }) {
+export function PlaceSheet({ title, onClose, onPick }: { title: string; onClose: () => void; onPick: (p: Place, method: "location" | "search") => void }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string>();
   return (
-    <Sheet title="Change location" onClose={onClose}>
+    <Sheet title={title} onClose={onClose}>
       <button
         className="btn btn--ghost btn--block"
         disabled={busy}

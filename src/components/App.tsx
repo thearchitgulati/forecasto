@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Place, Prefs, Units, Weather } from "@/lib/types";
-import { evaluate, DEFAULT_PREFS } from "@/lib/engine";
+import { evaluate, returnForecast, DEFAULT_PREFS } from "@/lib/engine";
 import { defaultUnits, uses12h } from "@/lib/regions";
 import { isDarkSky, skyKind } from "@/lib/conditions";
 import { fmtTime, nowStamp, stampToLocal } from "@/lib/format";
@@ -16,6 +16,8 @@ import { TimeAgo } from "./TimeAgo";
 import { AlertRating, AlertsCard } from "./AlertsCard";
 import { useAlerts } from "./useAlerts";
 import { SeasonCard } from "./SeasonCard";
+import { useWorkForecast } from "./useWorkForecast";
+import { WorkCard } from "./WorkCard";
 import { Daily, Hourly, RainTimeline, Tiles } from "./Forecast";
 import { Settings } from "./Settings";
 import { PlaceSheet } from "./PlaceSheet";
@@ -68,14 +70,17 @@ function Main({ boot }: { boot: Boot }) {
   const [status, setStatus] = useState<Status>(
     !boot.weather ? "loading" : Date.now() - boot.weather.fetchedAt < STALE_MS ? "ok" : "refreshing",
   );
-  const [sheet, setSheet] = useState<"none" | "settings" | "place">("none");
+  const [sheet, setSheet] = useState<"none" | "settings" | "place" | "work">("none");
+  const [work, setWorkState] = useState<Place | null>(() => store.getWork());
+  const [workDismissed, setWorkDismissed] = useState(() => store.getWorkDismissed());
   const [tick, setTick] = useState(0);
   const inflight = useRef<AbortController | null>(null);
   const { evt, setEvt } = useInstall();
 
   const units: Units = manualUnits ?? defaultUnits(place?.countryCode);
   const h12 = uses12h(place?.countryCode);
-  const al = useAlerts({ place, prefs, units, h12, offset: weather ? weather.utcOffsetSeconds : null });
+  const workForecast = useWorkForecast(work, weather?.fetchedAt ?? null);
+  const al = useAlerts({ place, work, prefs, units, h12, offset: weather ? weather.utcOffsetSeconds : null });
 
   // Callers set the "loading"/"refreshing" status; load only reports the outcome.
   const load = useCallback(async (p: Place, manual = false) => {
@@ -140,6 +145,11 @@ function Main({ boot }: { boot: Boot }) {
     setWeather(cached);
     setStatus(cached ? "refreshing" : "loading");
   };
+  const setWork = (p: Place | null) => {
+    setWorkState(p);
+    store.setWork(p);
+    track(p ? "work_added" : "work_removed");
+  };
   const setPrefs = (p: Prefs) => {
     setPrefsState(p);
     store.setPrefs(p);
@@ -151,10 +161,10 @@ function Main({ boot }: { boot: Boot }) {
   };
 
   const result = useMemo(
-    () => (weather && place ? evaluate(weather, prefs, place.countryCode, units, h12) : null),
+    () => (weather && place ? evaluate(weather, prefs, place.countryCode, units, h12, Date.now(), workForecast.data) : null),
     // tick re-evaluates as the clock moves on
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [weather, place, prefs, units.temp, units.wind, h12, tick],
+    [weather, workForecast.data, place, prefs, units.temp, units.wind, h12, tick],
   );
 
   // Analytics: one app_open per session, and what the hero showed.
@@ -232,12 +242,24 @@ function Main({ boot }: { boot: Boot }) {
             )}
             {al.offer && !!result?.recommendations.length && <AlertsCard al={al} prefs={prefs} h12={h12} />}
             <SeasonCard place={place} weather={weather} />
+            {!work && !workDismissed && !(al.offer && result?.recommendations.length) && (
+              <WorkCard
+                onAdd={() => setSheet("work")}
+                onDismiss={() => {
+                  store.dismissWork();
+                  setWorkDismissed(true);
+                }}
+              />
+            )}
             <RainTimeline w={weather} h12={h12} />
             <Hourly w={weather} units={units} h12={h12} dark={isDarkSky(sky)} />
             <div className="stack">
               <Tiles w={weather} units={units} h12={h12} />
               <Trips
                 w={weather}
+                work={work}
+                workWeather={workForecast.data}
+                workFailed={workForecast.failed}
                 prefs={prefs}
                 place={place}
                 units={units}
@@ -278,6 +300,10 @@ function Main({ boot }: { boot: Boot }) {
           onPrefs={setPrefs}
           onUnits={setUnits}
           onChangePlace={() => setSheet("place")}
+          work={work}
+          workElsewhere={!!weather && !!workForecast.data && returnForecast(weather, workForecast.data) === weather}
+          onChangeWork={() => setSheet("work")}
+          onRemoveWork={() => setWork(null)}
           onReset={() => {
             // Alerts keep a record on our server: delete it before wiping the browser.
             (al.alerts.on ? al.disable() : Promise.resolve()).finally(() => {
@@ -287,8 +313,19 @@ function Main({ boot }: { boot: Boot }) {
           }}
         />
       )}
+      {sheet === "work" && (
+        <PlaceSheet
+          title={work ? "Change work" : "Add work"}
+          onClose={() => setSheet("none")}
+          onPick={(p) => {
+            setWork(p);
+            setSheet("none");
+          }}
+        />
+      )}
       {sheet === "place" && (
         <PlaceSheet
+          title={work ? "Change home" : "Change location"}
           onClose={() => setSheet("none")}
           onPick={(p, method) => {
             track("location_set", { method });

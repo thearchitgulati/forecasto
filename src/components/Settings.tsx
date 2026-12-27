@@ -93,7 +93,7 @@ function AlertsSection({ al, prefs }: { al: AlertsApi; prefs: Prefs }) {
               <Seg label="Use my name in alerts" value={onOff(alerts.useName)} options={[["on", "On"], ["off", "Off"]]} onChange={(v) => al.change({ useName: v === "on" })} />
             </div>
           )}
-          <p className="muted small">We keep your rounded city, schedule and settings on our server to send these. Never your movements.</p>
+          <p className="muted small">We keep your rounded home and work areas, schedule and settings on our server to send these. Never your movements.</p>
           <div className="row">
             <span>Check that alerts reach you</span>
             <button className="btn btn--ghost btn--sm" disabled={busy} onClick={test}>
@@ -127,8 +127,16 @@ export function Settings({
   onPrefs,
   onUnits,
   onChangePlace,
+  work,
+  workElsewhere,
+  onChangeWork,
+  onRemoveWork,
   onReset,
 }: {
+  work: Place | null;
+  workElsewhere: boolean;
+  onChangeWork: () => void;
+  onRemoveWork: () => void;
   place: Place;
   prefs: Prefs;
   units: Units;
@@ -147,10 +155,11 @@ export function Settings({
   return (
     <Sheet title="Settings" onClose={onClose} full>
       <div className="settings">
-        <section>
-          <h3>Place</h3>
+        <section className="places">
+          <h3>Places</h3>
           <div className="row">
             <div>
+              <span className="muted">Home</span>
               <strong>{place.name}</strong>
               <span className="muted">{[place.admin, place.country].filter(Boolean).join(", ")}</span>
               {!isLaunchCountry(place.countryCode) && <span className="muted">Forecast only: personal advice isn’t available here yet.</span>}
@@ -158,6 +167,25 @@ export function Settings({
             <button className="btn btn--ghost btn--sm" onClick={onChangePlace}>
               Change
             </button>
+          </div>
+          <div className="row">
+            <div>
+              <span className="muted">Work</span>
+              <strong>{work ? work.name : "Not added"}</strong>
+              {work && <span className="muted">{[work.admin, work.country].filter(Boolean).join(", ")}</span>}
+              {!work && <span className="muted">The trip home can use the weather there.</span>}
+              {workElsewhere && <span className="muted">Work is in another time zone, so your trip home still uses Home’s weather.</span>}
+            </div>
+            <span className="row__actions">
+              <button className="btn btn--ghost btn--sm" onClick={onChangeWork}>
+                {work ? "Change" : "Add"}
+              </button>
+              {work && (
+                <button className="btn btn--ghost btn--sm" onClick={onRemoveWork}>
+                  Remove
+                </button>
+              )}
+            </span>
           </div>
         </section>
 

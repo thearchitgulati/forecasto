@@ -14,3 +14,14 @@ describe("daily totals", () => {
     expect(countFor("alert_rated", "hello")).toBeNull();
   });
 });
+
+describe("advice ratings", () => {
+  it("counts yes and no per scenario", () => {
+    expect(countFor("advice_rated", "yes", "R1")).toBe("advice_yes:R1");
+    expect(countFor("advice_rated", "no", "C3")).toBe("advice_no:C3");
+  });
+  it("refuses anything that is not a scenario id", () => {
+    expect(countFor("advice_rated", "yes", "R1; DEL subs")).toBeNull();
+    expect(countFor("advice_rated", "maybe", "R1")).toBeNull();
+  });
+});
