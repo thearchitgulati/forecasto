@@ -8,9 +8,16 @@ const outfit = Outfit({ variable: "--font-sans", subsets: ["latin"], weight: ["3
 const poppins = Poppins({ variable: "--font-statement", subsets: ["latin"], weight: ["800"] });
 const oswald = Oswald({ variable: "--font-display", subsets: ["latin"], weight: ["400", "500"] });
 
+const title = "Forecasto: weather, turned into decisions";
+const description = "Forecasto tells you what to do about the weather: when to leave, what to carry and how to get there.";
+
 export const metadata: Metadata = {
-  title: "Forecasto: weather, turned into decisions",
-  description: "Forecasto tells you what to do about the weather: when to leave, what to carry and how to get there.",
+  // The preview picture is src/app/opengraph-image.png; links to it need the full address.
+  metadataBase: new URL("https://forecasto-three.vercel.app"),
+  title,
+  description,
+  openGraph: { type: "website", siteName: "Forecasto", url: "/", title, description },
+  twitter: { card: "summary_large_image", title, description },
   applicationName: "Forecasto",
   appleWebApp: { capable: true, title: "Forecasto", statusBarStyle: "default" },
   icons: {

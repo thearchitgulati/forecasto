@@ -180,4 +180,10 @@ describe("ago", () => {
     expect(ago(3 * 86_400_000)).toBe("3 days ago");
     expect(ago(-5_000)).toBe("just now");
   });
+  it("warns about a cold way home once the morning has passed", () => {
+    const chilly = () => ({ temp: 5, feels: 3 });
+    const r = evaluate(weather(chilly), { modes: ["car"], leave: "08:00", ret: "18:00" }, "GB", METRIC, false, at("14:00"));
+    expect(ids(r)).toContain("C3");
+    expect(r!.recommendations.find((x) => x.id === "C3")!.detail).toMatch(/^Cold on the way home/);
+  });
 });

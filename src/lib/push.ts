@@ -94,14 +94,19 @@ export async function sendTest(): Promise<"sent" | "expired" | "error"> {
   }
 }
 
-/** Turn off and delete: removes the server record, then the browser's subscription. */
-export async function turnOff(): Promise<void> {
+/**
+ * Turn off and delete: removes the server record, then the browser's subscription. False when the server
+ * did not confirm the delete; the subscription is then kept, so the person can try again.
+ */
+export async function turnOff(): Promise<boolean> {
   try {
     const sub = await currentSubscription();
-    if (!sub) return;
-    await fetch("/api/push/unsubscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }), keepalive: true });
-    await sub.unsubscribe();
+    if (!sub) return true;
+    const res = await fetch("/api/push/unsubscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }), keepalive: true });
+    if (!res.ok) return false;
+    await sub.unsubscribe().catch(() => {});
+    return true;
   } catch {
-    /* nothing more to clean up */
+    return false;
   }
 }

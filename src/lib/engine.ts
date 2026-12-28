@@ -293,13 +293,15 @@ export const SCENARIOS: Scenario[] = [
     priority: 2,
     modes: "all",
     run: (c) => {
-      const cold = minBy(c.morning, (h) => h.feels);
+      // Both trips count: once the morning has passed, the way home can still be cold.
+      const cold = minBy(both(c), (h) => h.feels);
       if (!cold || cold.feels > c.t.carryJacket) return null;
       const t = fmtTemp(cold.feels, c.units);
+      const homeward = !c.morning.includes(cold) && c.ret.includes(cold);
       return {
         headline: "Wear a warm jacket.",
         emphasis: "warm",
-        detail: `Cold morning, feels like ${t}. Wear a warm jacket.`,
+        detail: homeward ? `Cold on the way home, feels like ${t}. Take a warm jacket.` : `Cold morning, feels like ${t}. Wear a warm jacket.`,
         footer: { label: "Feels like", value: t },
       };
     },
@@ -434,6 +436,7 @@ const SUPERSEDES: Record<string, string[]> = {
   R1: ["R4"],
   R2: ["R4"],
   C1: ["C3"],
+  C2: ["C3"], // one jacket tip is enough
   H1: ["H2"],
   T1: ["R4"],
   R5: ["R2", "R4"],

@@ -11,7 +11,8 @@ export type AlertsApi = {
   alerts: AlertPrefs;
   change: (patch: Partial<AlertPrefs>) => void;
   enable: () => Promise<"on" | "denied" | "unavailable" | "error">;
-  disable: () => Promise<void>;
+  /** False when the server record could not be deleted, so alerts are still on. */
+  disable: () => Promise<boolean>;
   snooze: () => void;
   /** Whether to offer the opt-in card now. */
   offer: boolean;
@@ -82,9 +83,10 @@ export function useAlerts(ctx: Ctx): AlertsApi {
   }, [save]);
 
   const disable = useCallback(async () => {
-    await turnOff();
+    if (!(await turnOff())) return false;
     save({ ...latest.current.alerts, on: false });
     track("alerts_disabled");
+    return true;
   }, [save]);
 
   const snooze = useCallback(() => save({ ...latest.current.alerts, snoozedUntil: Date.now() + 14 * 86400_000 }), [save]);

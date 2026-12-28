@@ -344,12 +344,12 @@ function Main({ boot }: { boot: Boot }) {
           onRemoveWork={() => setWork(null)}
           activities={activities}
           onActivities={setActivities}
-          onReset={() => {
+          onReset={async () => {
             // Alerts keep a record on our server: delete it before wiping the browser.
-            (al.alerts.on ? al.disable() : Promise.resolve()).finally(() => {
-              store.reset();
-              location.reload();
-            });
+            if (al.alerts.on && !(await al.disable())) return false;
+            store.reset();
+            location.reload();
+            return true;
           }}
         />
       )}

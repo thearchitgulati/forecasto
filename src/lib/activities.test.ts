@@ -43,4 +43,14 @@ describe("best time", () => {
     expect(run(day("2026-12-28"), {} as never)).toEqual([]);
     expect(suggest(weather(day("2026-12-28")), { run: ["evening"] }, "FR", units, true, at("2026-12-28T09:00"))).toEqual([]);
   });
+  it("waits for daylight rather than sending someone out in the dark", () => {
+    const winter = (date: string) => day(date, (h) => ({ isDay: h >= 8, feels: h < 8 ? 17 : 4 }));
+    const [s] = run([...winter("2026-12-28"), ...winter("2026-12-29")], { run: ["morning"] } as never, "2026-12-28T04:00");
+    expect(s.headline).toBe("Run around 8 AM.");
+  });
+  it("picks the lightest end of a dark morning", () => {
+    const dark = (date: string) => day(date, () => ({ isDay: false }));
+    const [s] = run([...dark("2026-12-28"), ...dark("2026-12-29")], { run: ["morning"] } as never, "2026-12-28T04:00");
+    expect(s.headline).toBe("Run around 8 AM.");
+  });
 });

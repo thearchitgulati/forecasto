@@ -24,13 +24,17 @@ export async function cached<T>(bucket: string, key: string, ttlMs: number, load
 
 const hits = new Map<string, { count: number; reset: number }>();
 
-/** Returns true when the visitor is over the limit. The IP is used only as a map key in memory and never logged. */
+/**
+ * Returns true when the visitor is over the limit. Each route counts on its own, so browsing can't use up
+ * the allowance for turning alerts off. The IP is used only as a map key in memory and never logged.
+ */
 export function rateLimited(req: Request, limit = 60, windowMs = 60_000): boolean {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "local";
   const now = Date.now();
-  const e = hits.get(ip);
+  const key = `${new URL(req.url).pathname} ${ip}`;
+  const e = hits.get(key);
   if (!e || e.reset < now) {
-    hits.set(ip, { count: 1, reset: now + windowMs });
+    hits.set(key, { count: 1, reset: now + windowMs });
     if (hits.size > 10000) hits.clear();
     return false;
   }

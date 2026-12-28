@@ -109,7 +109,7 @@ function AlertsSection({ al, prefs }: { al: AlertsApi; prefs: Prefs }) {
           )}
           <div className="row">
             <span>Turn off and delete my alert data</span>
-            <button className="btn btn--ghost btn--sm" disabled={busy} onClick={async () => { setBusy(true); await al.disable(); setBusy(false); }}>
+            <button className="btn btn--ghost btn--sm" disabled={busy} onClick={async () => { setBusy(true); setMsg(""); const ok = await al.disable(); setBusy(false); if (!ok) setMsg("Couldn’t delete your alert record just now, so alerts are still on. Please try again in a minute."); }}>
               {busy ? "Deleting…" : "Turn off"}
             </button>
           </div>
@@ -152,10 +152,12 @@ export function Settings({
   onPrefs: (p: Prefs) => void;
   onUnits: (u: Units) => void;
   onChangePlace: () => void;
-  onReset: () => void;
+  /** False when the alert record could not be deleted, so nothing was reset. */
+  onReset: () => Promise<boolean>;
 }) {
   const [privacy, setPrivacy] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [resetFailed, setResetFailed] = useState(false);
   const platform = detectPlatform(!!installEvt);
 
   return (
@@ -274,7 +276,7 @@ export function Settings({
             <span>Reset my data</span>
             {confirmReset ? (
               <span className="row__actions">
-                <button className="btn btn--danger btn--sm" onClick={onReset}>
+                <button className="btn btn--danger btn--sm" onClick={async () => { setResetFailed(false); setResetFailed(!(await onReset())); }}>
                   Delete everything
                 </button>
                 <button className="btn btn--ghost btn--sm" onClick={() => setConfirmReset(false)}>
@@ -287,6 +289,11 @@ export function Settings({
               </button>
             )}
           </div>
+          {resetFailed && (
+            <p className="muted small" role="alert">
+              Couldn’t delete your alert record just now, so nothing was reset. Please try again in a minute.
+            </p>
+          )}
         </section>
         <p className="muted small">
           Weather data by{" "}

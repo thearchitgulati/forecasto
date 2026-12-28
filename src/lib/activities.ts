@@ -42,13 +42,20 @@ export function blockedBy(h: Hour, hours: Hour[], activity: Activity, t: Persona
   return null;
 }
 
-/** Lower is better, compared left to right: rain, air, comfort, wind, daylight. */
+/** In the dark, the hour nearest daylight: the later one in the morning, the earlier one after noon. */
+const darkness = (h: Hour) => {
+  if (h.isDay) return 0;
+  const hour = Number(h.time.slice(11, 13));
+  return hour < 12 ? 24 - hour : hour;
+};
+
+/** Lower is better, compared left to right: rain, air, daylight, comfort, wind. */
 const rank = (h: Hour) => [
   Math.floor(h.pop / 20),
   h.aqi === null ? 1 : Math.floor(h.aqi / 50),
+  darkness(h),
   Math.floor(Math.abs(h.feels - 17) / 5),
   Math.floor(h.gust / 15),
-  h.isDay ? 0 : 1,
 ];
 function better(a: Hour, b: Hour) {
   const x = rank(a);
