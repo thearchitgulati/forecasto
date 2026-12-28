@@ -1,8 +1,10 @@
 "use client";
+import { changeNote, remember, type Seen } from "@/lib/changes";
+import { outing, rainLine, swingLine } from "@/lib/windows";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Place, Prefs, Units, Weather } from "@/lib/types";
 import { evaluate, returnForecast, DEFAULT_PREFS } from "@/lib/engine";
-import { brief, notable } from "@/lib/notable";
+import { brief, notable, withRain } from "@/lib/notable";
 import { retDate } from "@/lib/shift";
 import type { Usual } from "./Hero";
 import { defaultUnits, thresholdsFor, uses12h } from "@/lib/regions";
@@ -188,13 +190,29 @@ function Main({ boot }: { boot: Boot }) {
   );
 
   // Show only what stands out: an everyday cold or smoggy morning isn't announced as news.
-  const brieflyFor = (): { result: typeof result; usual: Usual; said: string[] } => {
-    const none = { result, usual: { trips: "", air: null }, said: [] as string[] };
+  const brieflyFor = (): { result: typeof result; usual: Usual; said: string[]; seen: { key: string; now: Seen & { ahead: string[] } } | null } => {
+    const none = { result, usual: { trips: "", air: null }, said: [] as string[], seen: null };
     if (!result || !weather || !place) return none;
     const now = nowStamp(weather.utcOffsetSeconds);
     const all = { ...DEFAULT_PREFS, ...prefs };
     if (!all.modes.length) all.modes = DEFAULT_PREFS.modes;
-    const list = notable(weather, all, place.countryCode, units, h12, result.tripDate, workForecast.data, now);
+    const rules = thresholdsFor(place.countryCode, all.sensitive)!;
+    const hours = outing(weather, all, result.tripDate, workForecast.data, now);
+    const rainText = rainLine(hours, rules, h12);
+    const list = withRain(notable(weather, all, place.countryCode, units, h12, result.tripDate, workForecast.data, now), rainText);
+    // For "what changed": the whole day, passed trips included, so time moving on isn't a change.
+    const today = stampToLocal(now).slice(0, 10);
+    const seen = {
+      key: `${place.lat.toFixed(2)},${place.lon.toFixed(2)}:${result.tripDate}`,
+      now: {
+        at: weather.fetchedAt,
+        ahead: list.map((n) => n.kind as string),
+        today,
+        hour: Math.floor((now % 1440) / 60),
+        kinds: notable(weather, all, place.countryCode, units, h12, result.tripDate, workForecast.data).map((n) => n.kind as string),
+        rain: Math.max(0, ...outing(weather, all, result.tripDate, workForecast.data).map((h) => h.pop)),
+      },
+    };
     const trips = result.commuteDay
       ? [
           { f: weather, date: result.tripDate, hm: all.leave },
@@ -203,19 +221,30 @@ function Main({ boot }: { boot: Boot }) {
       : [];
     const limit = thresholdsFor(place.countryCode, all.sensitive)?.aqi ?? 151;
     const worst = Math.max(0, ...trips.map((x) => x.h.aqi ?? 0));
-    const rules = thresholdsFor(place.countryCode, all.sensitive);
-    const wet = rules ? trips.find((x) => x.h.pop >= rules.rainPossible) : undefined;
-    const rain = wet && rules ? ` Rain ${wet.h.pop >= rules.rainLikely ? "likely" : "possible"} at ${fmtTime(wet.hm, h12)}.` : "";
+    const swing = swingLine(hours, rules, h12);
+    const rain = rainText ? ` ${rainText}` : "";
+    const feels = trips.length ? `Feels like ${trips.map((x) => `${fmtTemp(x.h.feels, units)} at ${fmtTime(x.hm, h12)}`).join(" and ")}.` : "";
+    const recs = brief(result, list, units, h12);
+    // Rain that isn't news in itself still gets its times, after whatever leads.
+    if (recs[0] && rainText && !list.some((n) => n.windowed)) recs[0] = { ...recs[0], detail: `${recs[0].detail}${/rain/i.test(recs[0].detail) ? "" : rain}` };
     return {
       said: list.slice(0, 3).map((n) => n.kind as string),
-      result: { ...result, recommendations: brief(result, list, units, h12) },
+      seen,
+      result: { ...result, recommendations: recs },
       usual: {
-        trips: trips.length ? `Feels like ${trips.map((x) => `${fmtTemp(x.h.feels, units)} at ${fmtTime(x.hm, h12)}`).join(" and ")}.${rain}` : "",
+        trips: trips.length ? `${swing ?? feels}${rain}` : "",
         air: worst >= limit ? worst : null,
       },
     };
   };
   const shown = brieflyFor();
+  const change = shown.seen ? changeNote(store.getSeen(shown.seen.key), shown.seen.now) : null;
+  const seenKey = shown.seen ? `${shown.seen.key}|${shown.seen.now.kinds.join()}|${shown.seen.now.rain}|${shown.seen.now.at}` : "";
+  useEffect(() => {
+    if (shown.seen) store.setSeen(shown.seen.key, remember(store.getSeen(shown.seen.key), shown.seen.now), shown.seen.now.today);
+    // `seenKey` stands for everything in `shown.seen`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seenKey]);
 
   const coming = weather && place ? comingUp(weather, place.countryCode, units, h12, nowStamp(weather.utcOffsetSeconds), prefs.sensitive) : [];
   // Leave out what the headline has already said.
@@ -288,6 +317,7 @@ function Main({ boot }: { boot: Boot }) {
               result={shown.result}
               coming={coming}
               usual={shown.usual}
+              change={change}
               onPlace={() => setSheet("place")}
               onSettings={() => setSheet("settings")}
               onRefresh={() => {

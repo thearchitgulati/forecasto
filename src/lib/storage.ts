@@ -7,6 +7,7 @@ import type { Place, Prefs, Units, Weather } from "./types";
 import { DEFAULT_PREFS } from "./engine";
 import type { Lead } from "./alerts";
 import type { ActivityPrefs } from "./activities";
+import type { Seen } from "./changes";
 
 const K = {
   prefs: "fc.prefs",
@@ -27,6 +28,7 @@ const K = {
   alerts: "fc.alerts",
   cardSeen: "fc.alertsCardSeen",
   eveningSeen: "fc.eveningNoticeSeen",
+  forecasts: "fc.seenForecasts",
 };
 
 export type AlertPrefs = {
@@ -137,6 +139,13 @@ export const store = {
     const last = read<string>(K.lastOpen);
     write(K.lastOpen, today);
     return { first: last !== today, returning: last !== null };
+  },
+
+  /** What was on screen for a place on a date, to say what has changed. */
+  getSeen: (key: string): Seen[] => read<Record<string, Seen[]>>(K.forecasts)?.[key] ?? [],
+  setSeen: (key: string, history: Seen[], today: string) => {
+    const all = Object.entries(read<Record<string, Seen[]>>(K.forecasts) ?? {}).filter(([k]) => k !== key && k.slice(-10) >= today);
+    write(K.forecasts, Object.fromEntries([...all, [key, history]]));
   },
 
   reset: () => {

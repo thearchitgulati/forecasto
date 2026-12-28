@@ -80,6 +80,7 @@ export function Hero({
   result,
   coming,
   usual,
+  change,
   onPlace,
   onSettings,
   onRefresh,
@@ -93,6 +94,8 @@ export function Hero({
   result: EngineResult | null;
   coming: Coming[];
   usual: Usual;
+  /** "Changed since last night: rain now expected." */
+  change: string | null;
   onPlace: () => void;
   onSettings: () => void;
   onRefresh: () => void;
@@ -194,6 +197,7 @@ export function Hero({
           <Outlined text={s.headline} word={s.emphasis} />
         </h1>
         <p className="hero__detail">{s.detail}</p>
+        {change && <p className="hero__change">{change}</p>}
         {result && recs[0] && <Helpful key={`${result.targetDate}:${recs[0].id}`} id={recs[0].id} date={result.targetDate} />}
         {result && recs.length > 1 && (
           <ul className="also" aria-label="Also today">

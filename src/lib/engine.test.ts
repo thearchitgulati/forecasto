@@ -54,7 +54,7 @@ describe("rules engine", () => {
     const r = evaluate(w, bike, "GB", UK, true, at("06:00"))!;
     expect(ids(r)).toEqual(["W2", "R3"]);
     expect(r.recommendations[0].detail).toContain("28 mph");
-    expect(r.recommendations[1].detail).toContain("55% chance of rain around 6 PM");
+    expect(r.recommendations[1].detail).toContain("a chance of rain around 6 PM");
   });
 
   it("R1 for bikers, R2 for drivers when morning rain is likely", () => {

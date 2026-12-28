@@ -32,7 +32,7 @@ export function AlertsCard({ al, prefs, h12, onChooseDays }: { al: AlertsApi; pr
   return (
     <aside className="card alerts-card" aria-labelledby="alerts-h">
       <h2 id="alerts-h" className="alerts-card__title">
-        {needsInstall ? "Get alerts on your iPhone" : "Want a heads-up before you leave?"}
+        {needsInstall ? "Get alerts on your iPhone" : "Want a heads-up the evening before?"}
       </h2>
       <p className="alerts-card__text">
         {needsInstall

@@ -6,8 +6,8 @@ import type { Mode, Sensitivity, Units, Weather } from "./types";
 import { evaluate, returnForecast, DEFAULT_PREFS } from "./engine";
 import { thresholdsFor } from "./regions";
 import { verdict } from "./verdict";
-import { isSnow } from "./snow";
-import { brief, notable, sentence, TITLE, type Kind, type Notable } from "./notable";
+import { brief, notable, sentence, TITLE, type Kind, type Notable, withRain } from "./notable";
+import { outing, rainLine } from "./windows";
 import { dayOfWeek, fmtTemp, fmtWind, localStamp, nowStamp, stampToLocal } from "./format";
 import { addDays, isOvernight } from "./shift";
 
@@ -98,7 +98,7 @@ function plainTrip(w: Weather, r: AlertRecord, trip: "leave" | "ret", date: stri
   const when = trip === "leave" ? "when you leave" : "on your way home";
   return {
     title: name ? `${name}, ${lowerFirst(v.text)} ${when}` : `${v.text} ${when}`,
-    body: `${fmtTemp(hour.temp, r.units, true)}, feels ${fmtTemp(hour.feels, r.units, true)}. ${isSnow(hour) ? "Snow" : "Rain"} ${hour.pop}%, gusts ${fmtWind(hour.gust, r.units)}.`,
+    body: `${fmtTemp(hour.temp, r.units, true)}, feels ${fmtTemp(hour.feels, r.units, true)}. Gusts ${fmtWind(hour.gust, r.units)}.`,
     tag: `${trip}-${date}`,
     url: `/?alert=${trip}`,
     trip,
@@ -126,6 +126,8 @@ export function buildAlert(w: Weather, r: AlertRecord, trip: Trip, date: string,
     list = list.filter((n) => n.leg === trip && !told.includes(keyOf(n)));
   }
   if (!list.length) return null;
+  const rules = thresholdsFor(r.place.countryCode, prefs.sensitive)!;
+  list = withRain(list, rainLine(outing(w, prefs, startDay, work, nowS), rules, r.h12));
 
   const name = r.useName ? r.prefs.name.trim() : "";
   const what = list
@@ -141,7 +143,8 @@ export function buildAlert(w: Weather, r: AlertRecord, trip: Trip, date: string,
     : [...list.slice(0, 3).map((n) => `${n.text}.`), list.find((n) => n.tip)?.tip].filter(Boolean).join(" ") || sentence(list[0]);
   return {
     title: name ? `${name}, ${lowerFirst(title)}` : title,
-    body,
+    // A second message about the same day says why it is arriving.
+    body: trip !== "evening" && r.told?.date === startDay ? `Changed since last night: ${lowerFirst(body)}` : body,
     tag: `${trip}-${date}`,
     url: `/?alert=${trip}`,
     trip,

@@ -98,7 +98,7 @@ describe("buildAlert", () => {
     expect(m.title).toMatch(/^Maya, /);
     expect(m.title.toLowerCase()).toContain("rain on your way home");
     expect(m.body.toLowerCase()).toContain("umbrella");
-    expect(m.body).toContain("80%");
+    expect(m.body).toContain("Dry until 6 PM, then rain likely.");
     expect(m.tag).toBe(`ret-${DAY}`);
     expect(m.url).toBe("/?alert=ret");
   });
@@ -114,7 +114,7 @@ describe("buildAlert", () => {
   it("falls back to a plain trip message outside the launch countries", () => {
     const m = buildAlert(weather((t) => (t === `${DAY}T08:00` ? { pop: 70, code: 63 } : {})), record({ place: { lat: 48.85, lon: 2.35, countryCode: "FR" } }), "leave", DAY, at("07:35"))!;
     expect(m.title).toBe("Maya, rain likely when you leave");
-    expect(m.body).toContain("Rain 70%");
+    expect(m.body).toContain("Gusts");
   });
 
   it("alerts on cold and on gusts, not only rain", () => {

@@ -23,6 +23,8 @@ export type Notable = {
   text: string;
   /** What it changes, when that isn't obvious. */
   tip: string;
+  /** True once `text` gives the whole rain window rather than one hour. */
+  windowed?: boolean;
 };
 
 /** Most serious first: the first one found leads the message. */
@@ -128,7 +130,7 @@ export function judgeHour(
     add(
       "rain",
       false,
-      onlyLater ? `Dry when you leave, rain at ${at} (${h.pop}%)` : `Rain at ${at} (${h.pop}%), the first in a few days`,
+      onlyLater ? `Dry when you leave, rain likely at ${at}` : `Rain likely at ${at}, the first in a few days`,
       has("bike") ? "Pack waterproofs." : has("car") && !has("walk") && !has("transit") ? "Allow extra time." : "Take an umbrella.",
     );
 
@@ -215,6 +217,10 @@ export function tripRead(h: Hour, f: Weather, prefs: Prefs, country: string, uni
   return usual ? { text: `${base.text}, as usual`, tone: "ok" } : base;
 }
 
+/** Says when the rain starts and stops, in place of the one hour it was spotted in. */
+export const withRain = (list: Notable[], line: string | null): Notable[] =>
+  line ? list.map((n) => (n.kind === "rain" ? { ...n, text: line.replace(/\.$/, ""), windowed: true } : n)) : list;
+
 export const sentence = (n: Notable) => [`${n.text}.`, n.tip].filter(Boolean).join(" ");
 
 /**
@@ -224,7 +230,7 @@ export const sentence = (n: Notable) => [`${n.text}.`, n.tip].filter(Boolean).jo
 export function brief(result: EngineResult, list: Notable[], units: Units, h12: boolean): Recommendation[] {
   return list.slice(0, 3).map((n, i) => {
     const known = i === 0 ? result.recommendations.find((r) => SCENARIO[n.kind]?.includes(r.id)) : undefined;
-    if (known) return known;
+    if (known) return n.windowed ? { ...known, detail: sentence(n) } : known;
     const temperature = n.kind === "colder" || n.kind === "warmer" || n.kind === "heat" || n.kind === "freeze";
     return {
       id: `N${ORDER.indexOf(n.kind) % 10}`,

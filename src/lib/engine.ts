@@ -191,7 +191,6 @@ export const SCENARIOS: Scenario[] = [
     run: (c) => {
       const wet = c.morning.filter((h) => rainy(h, c.t.rainLikely));
       if (!wet.length) return null;
-      const chance = Math.max(...wet.map((h) => h.pop));
       // Say what helps and what the other option is. Whether to go is theirs to decide.
       const bike = c.modes.has("bike");
       const alt = altMode(c);
@@ -199,7 +198,7 @@ export const SCENARIOS: Scenario[] = [
       return {
         headline: bike ? "Rainy ride today." : "Wet walk today.",
         emphasis: bike ? "Rainy" : "Wet",
-        detail: `Rain is likely ${time(c, wet[0])}–${time(c, plusHour(wet[wet.length - 1].time))} (${chance}%). ${tip}${waitTip(c, (h) => rainy(h, 50))}`,
+        detail: `Rain is likely ${time(c, wet[0])}–${time(c, plusHour(wet[wet.length - 1].time))}. ${tip}${waitTip(c, (h) => rainy(h, 50))}`,
         footer: { label: "Rain starts", value: time(c, wet[0]) },
       };
     },
@@ -233,9 +232,9 @@ export const SCENARIOS: Scenario[] = [
         headline: likely ? "Pack an umbrella for later." : "Carry an umbrella.",
         emphasis: "umbrella",
         detail: likely
-          ? `Rain is likely around ${time(c, peak)} (${peak.pop}%) when you head home. Take an umbrella or raincoat, or plan another way back.`
-          : `${c.morning.length ? "Dry when you leave, but there’s" : "There’s"} a ${peak.pop}% chance of rain around ${time(c, peak)} when you head home. Carry an umbrella or raincoat.`,
-        footer: { label: `${peak.pop}% chance of rain`, value: time(c, peak) },
+          ? `Rain is likely around ${time(c, peak)} when you head home. Take an umbrella or raincoat, or plan another way back.`
+          : `${c.morning.length ? "Dry when you leave, but there’s" : "There’s"} a chance of rain around ${time(c, peak)} when you head home. Carry an umbrella or raincoat.`,
+        footer: { label: likely ? "Rain likely" : "Rain possible", value: time(c, peak) },
       };
     },
   },

@@ -20,8 +20,8 @@ const wetHome = [...day("2026-12-28", (h) => (h === 18 ? { pop: 60, code: 61 } :
 
 describe("assistant", () => {
   it("answers from the forecast for the trips still ahead", () => {
-    expect(answer("umbrella", ctx(calm))).toBe("No. The chance of rain on your trips today is 0% at most.");
-    expect(answer("umbrella", ctx(wetHome))).toBe("Yes. There’s a 60% chance around 6 PM today.");
+    expect(answer("umbrella", ctx(calm))).toBe("No. It looks dry while you’re out today.");
+    expect(answer("umbrella", ctx(wetHome))).toBe("Yes, take one today. Dry until 6 PM, then rain possible.");
     expect(answer("home", ctx(wetHome))).toContain("Rain possible"); // 60% is under "likely"
     expect(answer("umbrella", ctx(calm, { now: Date.parse("2026-12-28T22:00Z") }))).toContain("tomorrow");
   });
@@ -44,7 +44,7 @@ describe("assistant", () => {
     expect(dayAfter("umbrella", on)).toBe("tomorrow");
     expect(dayAfter("air", on)).toBe("tomorrow");
     expect(labelFor("umbrella", on)).toBe("Do I need an umbrella tomorrow?");
-    expect(answer("umbrella", c, on)).toBe("Yes. There’s a 100% chance around 8 AM tomorrow.");
+    expect(answer("umbrella", c, on)).toBe("Yes, take one tomorrow. Rain likely from 8 AM to 7 PM.");
     expect(answer("wear", c, on)).toContain("tomorrow");
     expect(answer("home", c, on)).toContain("6 PM tomorrow");
     expect(answer("leave", c, on)).not.toContain("today");
@@ -60,7 +60,7 @@ describe("assistant", () => {
   });
   it("does not call a day dry when only the trips are", () => {
     const noonRain = [...day("2026-12-28", (h) => (h === 13 ? { pop: 80 } : {})), ...day("2026-12-29")];
-    expect(answer("umbrella", ctx(noonRain))).toContain("rain is likely around 1 PM");
+    expect(answer("umbrella", ctx(noonRain))).toBe("Not for your trips today. Dry until 1 PM, rain likely to 2 PM.");
   });
   it("answers the timing question, not just the day's top advice", () => {
     const cold = [...day("2026-12-28", () => ({ temp: 4, feels: 3 })), ...day("2026-12-29", () => ({ temp: 4, feels: 3 }))];
@@ -76,10 +76,10 @@ describe("assistant on a night shift", () => {
   const prefs = { ...DEFAULT_PREFS, modes: ["bike" as const], leave: "21:30", ret: "06:30" };
   const wetThisMorning = [...day("2026-12-28", (h) => (h === 6 ? { pop: 90, code: 63 } : {})), ...day("2026-12-29")];
   it("answers about this morning's ride home in the small hours", () => {
-    expect(answer("umbrella", ctx(wetThisMorning, { prefs, now: Date.parse("2026-12-28T01:30Z") }))).toBe("Yes. There’s a 90% chance around 6 AM today.");
+    expect(answer("umbrella", ctx(wetThisMorning, { prefs, now: Date.parse("2026-12-28T01:30Z") }))).toBe("Yes, take one today. Dry until 6 AM, then rain likely.");
   });
   it("then pairs tonight with tomorrow morning", () => {
     const wetNext = [...day("2026-12-28"), ...day("2026-12-29", (h) => (h === 6 ? { pop: 80, code: 63 } : {}))];
-    expect(answer("home", ctx(wetNext, { prefs, now: Date.parse("2026-12-28T15:00Z") }))).toContain("80% chance of rain at 6 AM");
+    expect(answer("home", ctx(wetNext, { prefs, now: Date.parse("2026-12-28T15:00Z") }))).toContain("at 6 AM tomorrow");
   });
 });

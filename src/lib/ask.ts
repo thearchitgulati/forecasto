@@ -4,7 +4,8 @@
 import type { Hour, Prefs, Units, Weather } from "./types";
 import { DEFAULT_PREFS, evaluate, returnForecast } from "./engine";
 import { thresholdsFor } from "./regions";
-import { notable, sentence, tripRead } from "./notable";
+import { notable, sentence, tripRead, withRain } from "./notable";
+import { outing, rainLine, swingLine } from "./windows";
 import { comingUp, comingUpGrouped } from "./comingup";
 import { suggest, hasActivities, type ActivityPrefs } from "./activities";
 import { fmtTemp, fmtTime, localStamp, minutesOf, nowStamp, stampToLocal } from "./format";
@@ -110,7 +111,10 @@ export function answer(q: QuestionId, c: AskContext, day?: Day): string {
   const read = (h: Hour, w: Weather) => tripRead(h, w, c.prefs, c.country, c.units, c.h12).text;
   // The same judgement as the headline, so an answer never disagrees with it.
   const prefs = c.prefs.modes.length ? c.prefs : { ...c.prefs, modes: DEFAULT_PREFS.modes };
-  const standsOut = (date: string) => notable(c.w, prefs, c.country, c.units, c.h12, date, c.work, x.nowS);
+  // Ask talks about "your trips", so it uses those times whatever the day.
+  const hoursOn = (date: string) => outing(c.w, prefs, date, c.work, x.nowS, true);
+  const rainOn = (date: string) => rainLine(hoursOn(date), t, c.h12);
+  const standsOut = (date: string) => withRain(notable(c.w, prefs, c.country, c.units, c.h12, date, c.work, x.nowS), rainOn(date));
   // Asking about tomorrow while today is still on: read the advice as of tomorrow's midnight.
   const ahead = x.day === "tomorrow" && startingDay(c) === "today";
   // For a night shift, read it once last night's trip home is over.
@@ -125,7 +129,8 @@ export function answer(q: QuestionId, c: AskContext, day?: Day): string {
     if (!d) return `I don’t have ${name}’s forecast yet.`;
     const list = standsOut(date).slice(0, 2);
     const big = comingUp(c.w, c.country, c.units, c.h12, x.nowS, c.prefs.sensitive).find((i) => i.date === date && !i.kinds.every((k) => list.some((n) => n.kind === k)));
-    const news = [...list.map(sentence), big && `${big.title}, ${big.detail.charAt(0).toLowerCase()}${big.detail.slice(1)}`].filter(Boolean).join(" ") || `Nothing unusual ${name}.`;
+    const rain = list.some((n) => n.windowed) ? null : rainOn(date);
+    const news = [...list.map(sentence), rain, big && `${big.title}, ${big.detail.charAt(0).toLowerCase()}${big.detail.slice(1)}`].filter(Boolean).join(" ") || `Nothing unusual ${name}.`;
     // Today's rain chance counts only what's left of the day, not rain that has already passed.
     const left = c.w.hourly.filter((h) => h.time.startsWith(date) && localStamp(h.time) >= x.nowS - 30);
     const pop = name === "today" && left.length ? Math.max(...left.map((h) => h.pop)) : d.pop;
@@ -139,25 +144,25 @@ export function answer(q: QuestionId, c: AskContext, day?: Day): string {
       const high = Math.max(...hours.map((h) => h.feels));
       const what = low <= t.carryJacket ? "Wear a warm jacket" : high >= t.hotRide ? "Dress light and carry water" : high - low >= 8 ? "Bring a layer for the cooler trip" : "Everyday clothes will do";
       const wet = hours.some((h) => h.pop >= t.rainPossible) ? " Take something waterproof too." : "";
-      return `${what}. It feels like ${temp(low)}${temp(low) === temp(high) ? "" : ` to ${temp(high)}`} on your trips ${x.day}.${wet}`;
+      const swing = swingLine(hoursOn(x.date), t, c.h12);
+      return `${what}. It feels like ${temp(low)}${temp(low) === temp(high) ? "" : ` to ${temp(high)}`} on your trips ${x.day}.${swing ? ` ${swing}` : ""}${wet}`;
     }
     case "umbrella": {
-      const peak = hours.reduce((m, h) => (h.pop > m.pop ? h : m));
-      if (peak.pop < t.rainPossible) {
-        // Dry trips don't mean a dry day: say so, or it contradicts the day's summary.
-        const other = c.w.hourly.find((h) => {
-          const hour = Number(h.time.slice(11, 13));
-          return h.time.startsWith(x.date) && localStamp(h.time) >= x.nowS - 30 && hour >= 6 && hour <= 22 && h.pop >= t.rainLikely;
-        });
-        if (other) return `Not for your trips ${x.day} (${peak.pop}% at most), but rain is likely around ${at(other)}. Take one if you’re out then.`;
-        return `No. The chance of rain on your trips ${x.day} is ${peak.pop}% at most.`;
-      }
-      return `Yes. There’s a ${peak.pop}% chance around ${at(peak)} ${x.day}.`;
+      const line = rainOn(x.date);
+      if (hours.some((h) => h.pop >= t.rainPossible)) return `Yes, take one ${x.day}.${line ? ` ${line}` : ""}`;
+      if (line) return `Not for your trips ${x.day}. ${line}`;
+      // Dry trips don't mean a dry day: say so, or it contradicts the day's summary.
+      const other = c.w.hourly.find((h) => {
+        const hour = Number(h.time.slice(11, 13));
+        return h.time.startsWith(x.date) && localStamp(h.time) >= x.nowS - 30 && hour >= 6 && hour <= 22 && h.pop >= t.rainLikely;
+      });
+      if (other) return `Not while you’re usually out ${x.day}, but rain is likely around ${at(other)}. Take one if you’re out then.`;
+      return `No. It looks dry while you’re out ${x.day}.`;
     }
     case "home": {
       if (!x.back) return "I don’t have the forecast for your trip home yet.";
       const v = read(x.back, x.home);
-      return `${v === "Looks fine" ? "Looks fine" : v}: ${temp(x.back.temp)}, ${x.back.pop}% chance of rain at ${at(x.back)} ${x.day}.`;
+      return `${v}: ${temp(x.back.temp)} at ${at(x.back)} ${x.back.time.startsWith(x.today) ? "today" : x.back.time.startsWith(x.tomorrow) ? "tomorrow" : x.day}.`;
     }
     case "leave": {
       const r = rec();

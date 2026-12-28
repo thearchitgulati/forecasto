@@ -1544,6 +1544,13 @@ a {
   opacity: 0.55;
 }
 
+.hero__change {
+  margin: 8px 0 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
 .trips__foot {
   margin: 12px 0 0;
   font-size: 0.8rem;
