@@ -53,7 +53,7 @@ export function highlight(w: Weather, country: string, units: Units, h12: boolea
     { kind: "storm", label: "Thunderstorms", name: "Thunderstorms", hit: (h) => h.code >= 95, height: (h) => h.pop / 100, note: chance },
     { kind: "ice", label: "Ice", name: "Ice possible", hit: (h) => iceRisk(h, w.hourly) !== null, height: spread((h) => -h.temp), note: (hs) => `Down to ${fmtTemp(min(hs, (h) => h.temp), units)}` },
     { kind: "snow", label: "Snow", name: "Snow", hit: isSnow, height: (h) => h.pop / 100, note: chance },
-    { kind: "rain", label: "Rain", name: "Rain likely", hit: (h) => !isSnow(h) && h.pop >= t.rainLikely, height: (h) => h.pop / 100, note: chance },
+    { kind: "rain", label: "Rain", name: "Rain likely", hit: (h) => !isSnow(h) && h.pop >= t.rainPossible, height: (h) => h.pop / 100, note: chance },
     {
       kind: "fog", label: "Visibility", name: "Fog",
       hit: (h) => fogLevel(h) !== null,

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // Freeze the page behind open sheets. iOS Safari ignores overflow:hidden on
 // <body> for touch scrolling, so pin the body in place and restore the offset.
@@ -39,6 +39,8 @@ export function Sheet({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const inner = useRef<HTMLDivElement>(null);
+  // Whatever had focus when this was opened, read before anything inside takes it.
+  const [opener] = useState(() => (typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null)));
   useEffect(() => {
     const d = ref.current;
     if (d && !d.open) d.showModal();
@@ -48,8 +50,10 @@ export function Sheet({
     return () => {
       d?.close();
       unlockScroll();
+      // Put keyboard users back where they were, unless that control has gone.
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
     };
-  }, []);
+  }, [opener]);
   return (
     <dialog
       ref={ref}
@@ -57,6 +61,7 @@ export function Sheet({
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault();
+        e.stopPropagation(); // Escape in a sheet opened from another closes only the top one
         onClose();
       }}
       onClick={(e) => {

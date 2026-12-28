@@ -5,7 +5,7 @@ import { evaluate, returnForecast, DEFAULT_PREFS } from "@/lib/engine";
 import { defaultUnits, uses12h } from "@/lib/regions";
 import { isDarkSky, skyKind } from "@/lib/conditions";
 import { fmtTime, nowStamp, stampToLocal } from "@/lib/format";
-import { comingUp } from "@/lib/comingup";
+import { comingUp, comingUpGrouped } from "@/lib/comingup";
 import { store } from "@/lib/storage";
 import { ACTIVITIES, hasActivities, suggest, type ActivityPrefs } from "@/lib/activities";
 import { isLaunchCountry } from "@/lib/regions";
@@ -185,6 +185,7 @@ function Main({ boot }: { boot: Boot }) {
   );
 
   const coming = weather && place ? comingUp(weather, place.countryCode, units, h12, nowStamp(weather.utcOffsetSeconds)) : [];
+  const comingList = weather && place ? comingUpGrouped(weather, place.countryCode, units, h12, nowStamp(weather.utcOffsetSeconds)) : [];
 
   const placeNow = weather ? nowStamp(weather.utcOffsetSeconds) : 0;
   const today = weather ? stampToLocal(placeNow).slice(0, 10) : "";
@@ -266,7 +267,7 @@ function Main({ boot }: { boot: Boot }) {
                 </button>
               </div>
             )}
-            <ComingUp items={coming} />
+            <ComingUp items={comingList} />
             {al.offer && !!result?.recommendations.length && <AlertsCard al={al} prefs={prefs} h12={h12} />}
             <SeasonCard place={place} weather={weather} />
             {!work && !workDismissed && !(al.offer && result?.recommendations.length) && (

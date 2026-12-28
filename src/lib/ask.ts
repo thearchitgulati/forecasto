@@ -5,7 +5,7 @@ import type { Hour, Prefs, Units, Weather } from "./types";
 import { evaluate, returnForecast } from "./engine";
 import { thresholdsFor } from "./regions";
 import { verdict } from "./verdict";
-import { comingUp } from "./comingup";
+import { comingUp, comingUpGrouped } from "./comingup";
 import { suggest, hasActivities, type ActivityPrefs } from "./activities";
 import { fmtTemp, fmtTime, localStamp, nowStamp, stampToLocal } from "./format";
 
@@ -159,7 +159,7 @@ export function answer(q: QuestionId, c: AskContext, day?: Day): string {
     case "tomorrow":
       return daySummary(x.tomorrow, "tomorrow");
     case "ahead": {
-      const items = comingUp(c.w, c.country, c.units, c.h12, x.nowS);
+      const items = comingUpGrouped(c.w, c.country, c.units, c.h12, x.nowS);
       return items.length ? items.map((i) => `${i.when}: ${i.title.toLowerCase()}. ${i.detail}`).join("\n") : "Nothing in the next few days that should change your plans.";
     }
     case "air": {

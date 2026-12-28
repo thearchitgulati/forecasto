@@ -27,4 +27,7 @@ describe("highlight", () => {
   it("looks only 12 hours ahead", () => {
     expect(run(weather((h) => (h >= 30 ? { pop: 90 } : {})))).toBeNull();
   });
+  it("calls rain likely at the same level as the trips do", () => {
+    expect(run(weather((h) => (h === 18 ? { pop: 66 } : {})))?.title).toBe("Rain likely from 6 PM");
+  });
 });

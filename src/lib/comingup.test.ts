@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comingUp } from "./comingup";
+import { comingUp, comingUpGrouped } from "./comingup";
 import { localStamp } from "./format";
 import type { Hour, Weather } from "./types";
 
@@ -23,5 +23,12 @@ describe("coming up", () => {
   it("looks further ahead for the big things only", () => {
     const res = run([...day("2026-12-27"), ...day("2026-12-30", () => ({ code: 73, temp: -1, precip: 1, pop: 90 })), ...day("2026-12-31", () => ({ code: 45 }))]);
     expect(res.map((c) => [c.when, c.title])).toEqual([["Wednesday", "Snow and ice"]]);
+  });
+  it("says the same news once across days in a row, with the worst figure", () => {
+    const smog = [...day("2026-12-27", () => ({ aqi: 160 })), ...day("2026-12-28", () => ({ aqi: 190 })), ...day("2026-12-29", () => ({ aqi: 170 }))];
+    const list = comingUpGrouped({ hourly: smog } as Weather, "US", { temp: "c", wind: "kmh" }, true, localStamp("2026-12-27T10:00"));
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ when: "Today to Tuesday", title: "Unhealthy air", detail: "Now. AQI up to 190." });
+    expect(run(smog)).toHaveLength(3);
   });
 });

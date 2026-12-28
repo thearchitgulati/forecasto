@@ -23,20 +23,23 @@ const SNOW_MM = 1; // water equivalent over a day, about 1 cm of snow: less is a
 const EXTREME_COLD: Record<string, number> = { CA: -25, US: -18, GB: -5, AU: 0, IN: 5 };
 const WEEKDAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-export function comingUp(w: Weather, country: string, units: Units, h12: boolean, nowStampValue: number): Coming[] {
+type Found = { name: string; from: Hour; hits: Hour[]; note?: (hs: Hour[]) => string };
+
+/** One entry per day with something worth knowing. */
+function days(w: Weather, country: string, units: Units, h12: boolean, nowStampValue: number): (Coming & { offset: number; found: Found[] })[] {
   const t = thresholdsFor(country);
   const cold = EXTREME_COLD[country.toUpperCase()] ?? -18;
   const today = stampToLocal(nowStampValue).slice(0, 10);
   const start = localStamp(`${today}T00:00`);
-  const out: Coming[] = [];
+  const out: (Coming & { offset: number; found: Found[] })[] = [];
 
-  for (let d = 0; d < DAYS_AHEAD && out.length < MAX_ITEMS; d++) {
+  for (let d = 0; d < DAYS_AHEAD; d++) {
     const date = stampToLocal(start + d * 1440).slice(0, 10);
     const hours = w.hourly.filter((h) => h.time.startsWith(date) && localStamp(h.time) >= nowStampValue - 30);
-    const found: { name: string; from: Hour; note?: string }[] = [];
+    const found: Found[] = [];
     const add = (name: string, match: (h: Hour) => boolean, note?: (hs: Hour[]) => string) => {
       const hs = hours.filter(match);
-      if (hs.length) found.push({ name, from: hs[0], note: note?.(hs) });
+      if (hs.length) found.push({ name, from: hs[0], hits: hs, note });
     };
     const near = d < 2; // fog and everyday rain are only worth forecasting a day ahead
 
@@ -46,7 +49,7 @@ export function comingUp(w: Weather, country: string, units: Units, h12: boolean
     add("ice", (h) => iceRisk(h, w.hourly) === "icy");
     const wet = hours.filter((h) => !isSnow(h) && h.precip >= 0.5);
     const total = wet.reduce((s, h) => s + h.precip, 0);
-    if (total >= HEAVY_MM) found.push({ name: "heavy rain", from: wet[0] });
+    if (total >= HEAVY_MM) found.push({ name: "heavy rain", from: wet[0], hits: wet });
     else if (near) add("rain", (h) => !isSnow(h) && h.pop >= 60 && h.precip >= 0.5);
     add("strong winds", (h) => h.gust >= 60, (hs) => `Gusts up to ${fmtWind(Math.max(...hs.map((h) => h.gust)), units)}.`);
     if (near) add("fog", (h) => fogLevel(h) !== null);
@@ -65,8 +68,42 @@ export function comingUp(w: Weather, country: string, units: Units, h12: boolean
       when: d === 0 ? (hour >= 18 ? "Tonight" : "Today") : d === 1 ? "Tomorrow" : WEEKDAY[dayOfWeek(date)],
       soon: d < 2,
       title: names.charAt(0).toUpperCase() + names.slice(1),
-      detail: [from, ...found.map((f) => f.note).filter(Boolean)].join(" "),
+      detail: [from, ...found.map((f) => f.note?.(f.hits)).filter(Boolean)].join(" "),
+      offset: d,
+      found,
     });
   }
   return out;
+}
+
+const plain = ({ date, when, soon, title, detail }: Coming): Coming => ({ date, when, soon, title, detail });
+
+export function comingUp(w: Weather, country: string, units: Units, h12: boolean, nowStampValue: number): Coming[] {
+  return days(w, country, units, h12, nowStampValue).slice(0, MAX_ITEMS).map(plain);
+}
+
+/**
+ * The same, for showing as a list: days in a row with the same news become one entry, so it isn't said
+ * three times. Figures such as gusts or air quality are the worst across all of those days.
+ */
+export function comingUpGrouped(w: Weather, country: string, units: Units, h12: boolean, nowStampValue: number): Coming[] {
+  const runs: ReturnType<typeof days>[] = [];
+  for (const item of days(w, country, units, h12, nowStampValue)) {
+    const run = runs[runs.length - 1];
+    const last = run?.[run.length - 1];
+    if (last && last.title === item.title && item.offset === last.offset + 1) run.push(item);
+    else runs.push([item]);
+  }
+  return runs.slice(0, MAX_ITEMS).map((run) => {
+    const first = run[0];
+    if (run.length === 1) return plain(first);
+    const end = run[run.length - 1].when;
+    const until = end === "Tomorrow" ? "tomorrow" : end;
+    const notes = first.found.map((f) => f.note?.(run.flatMap((i) => i.found.filter((x) => x.name === f.name).flatMap((x) => x.hits))));
+    return {
+      ...plain(first),
+      when: `${first.when} ${run.length === 2 ? "and" : "to"} ${until}`,
+      detail: [first.detail.match(/^(Now\.|From [^.]*\.)/)?.[0], ...notes].filter(Boolean).join(" "),
+    };
+  });
 }
