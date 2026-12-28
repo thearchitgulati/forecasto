@@ -42,15 +42,18 @@ function Outlined({ text, word }: { text: string; word: string }) {
 /** The trips themselves, in numbers, for a day with nothing that stands out. */
 export type Usual = { trips: string; air: number | null };
 
+/** Something serious on the way today or tomorrow: it leads when the trips have nothing to say. */
+export const leadComing = (coming: Coming[]) => coming.find((c) => c.soon && /storm|snow|ice|fog|wind|heavy/i.test(c.title));
+
 function allClear(w: Weather, result: EngineResult, units: Units, coming: Coming[], usual: Usual, checked: string): Statement {
   const day = w.daily.find((d) => d.date === result.targetDate) ?? w.daily[0];
   const when = result.target;
   const footer = { label: result.target === "today" ? "High today" : "High tomorrow", value: fmtTemp(day.max, units) };
   // Something serious is on the way outside the trips: lead with that. Bad air that hasn't changed isn't news.
-  const next = coming.find((c) => c.soon && /storm|snow|ice|fog|wind|heavy/i.test(c.title));
+  const next = leadComing(coming);
   if (next) {
     const whenWord = next.when.toLowerCase();
-    return { headline: `${next.title} ${whenWord}.`, emphasis: whenWord, detail: next.detail, footer };
+    return { headline: `${next.title} ${whenWord}.`, emphasis: whenWord, detail: [next.detail, usual.trips].filter(Boolean).join(" "), footer };
   }
   const air = usual.air === null ? "" : ` The air is still ${usual.air >= 151 ? "unhealthy" : "poor"} (AQI ${usual.air}).`;
   const sunny = iconKind(day.code) === "sun" && usual.air === null;
@@ -64,6 +67,7 @@ function allClear(w: Weather, result: EngineResult, units: Units, coming: Coming
 
 function greeting(w: Weather, name: string) {
   const mins = minutesOf(stampToLocal(nowStamp(w.utcOffsetSeconds)));
+  if (mins < 5 * 60) return name ? `Hello, ${name}` : "Hello";
   const part = mins < 12 * 60 ? "Morning" : mins < 17 * 60 ? "Afternoon" : "Evening";
   return name ? `${part}, ${name}` : `Good ${part.toLowerCase()}`;
 }

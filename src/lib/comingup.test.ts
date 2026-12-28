@@ -28,7 +28,7 @@ describe("coming up", () => {
     const smog = [...day("2026-12-27", () => ({ aqi: 160 })), ...day("2026-12-28", () => ({ aqi: 190 })), ...day("2026-12-29", () => ({ aqi: 170 }))];
     const list = comingUpGrouped({ hourly: smog } as Weather, "US", { temp: "c", wind: "kmh" }, true, localStamp("2026-12-27T10:00"));
     expect(list).toHaveLength(1);
-    expect(list[0]).toMatchObject({ when: "Today to Tuesday", title: "Unhealthy air", detail: "Now. AQI up to 190." });
+    expect(list[0]).toMatchObject({ when: "Today to Tuesday", title: "Unhealthy air", detail: "Under way now. AQI up to 190." });
     expect(run(smog)).toHaveLength(3);
   });
 });

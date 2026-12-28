@@ -18,7 +18,7 @@ import { ActivityCard, ActivityOffer, ActivitySheet } from "./ActivityCard";
 import { isStandalone, track } from "@/lib/analytics";
 import { Sky } from "./Sky";
 import { Onboarding } from "./Onboarding";
-import { Hero } from "./Hero";
+import { Hero, leadComing } from "./Hero";
 import { Trips } from "./Trips";
 import { BrandLockup } from "./BrandMark";
 import { TimeAgo } from "./TimeAgo";
@@ -188,8 +188,8 @@ function Main({ boot }: { boot: Boot }) {
   );
 
   // Show only what stands out: an everyday cold or smoggy morning isn't announced as news.
-  const brieflyFor = (): { result: typeof result; usual: Usual } => {
-    const none = { result, usual: { trips: "", air: null } };
+  const brieflyFor = (): { result: typeof result; usual: Usual; said: string[] } => {
+    const none = { result, usual: { trips: "", air: null }, said: [] as string[] };
     if (!result || !weather || !place) return none;
     const now = nowStamp(weather.utcOffsetSeconds);
     const all = { ...DEFAULT_PREFS, ...prefs };
@@ -203,18 +203,26 @@ function Main({ boot }: { boot: Boot }) {
       : [];
     const limit = thresholdsFor(place.countryCode, all.sensitive)?.aqi ?? 151;
     const worst = Math.max(0, ...trips.map((x) => x.h.aqi ?? 0));
+    const rules = thresholdsFor(place.countryCode, all.sensitive);
+    const wet = rules ? trips.find((x) => x.h.pop >= rules.rainPossible) : undefined;
+    const rain = wet && rules ? ` Rain ${wet.h.pop >= rules.rainLikely ? "likely" : "possible"} at ${fmtTime(wet.hm, h12)}.` : "";
     return {
+      said: list.slice(0, 3).map((n) => n.kind as string),
       result: { ...result, recommendations: brief(result, list, units, h12) },
       usual: {
-        trips: trips.length ? `Feels like ${trips.map((x) => `${fmtTemp(x.h.feels, units)} at ${fmtTime(x.hm, h12)}`).join(" and ")}.` : "",
+        trips: trips.length ? `Feels like ${trips.map((x) => `${fmtTemp(x.h.feels, units)} at ${fmtTime(x.hm, h12)}`).join(" and ")}.${rain}` : "",
         air: worst >= limit ? worst : null,
       },
     };
   };
   const shown = brieflyFor();
 
-  const coming = weather && place ? comingUp(weather, place.countryCode, units, h12, nowStamp(weather.utcOffsetSeconds)) : [];
-  const comingList = weather && place ? comingUpGrouped(weather, place.countryCode, units, h12, nowStamp(weather.utcOffsetSeconds)) : [];
+  const coming = weather && place ? comingUp(weather, place.countryCode, units, h12, nowStamp(weather.utcOffsetSeconds), prefs.sensitive) : [];
+  // Leave out what the headline has already said.
+  const led = shown.result && !shown.result.recommendations.length ? leadComing(coming) : undefined;
+  const comingList = (weather && place ? comingUpGrouped(weather, place.countryCode, units, h12, nowStamp(weather.utcOffsetSeconds), prefs.sensitive) : []).filter(
+    (c) => c.when.includes(" ") || !(c.date === led?.date || (c.date === shown.result?.tripDate && c.kinds.every((k) => shown.said.includes(k)))),
+  );
 
   const placeNow = weather ? nowStamp(weather.utcOffsetSeconds) : 0;
   const today = weather ? stampToLocal(placeNow).slice(0, 10) : "";
@@ -259,6 +267,9 @@ function Main({ boot }: { boot: Boot }) {
     );
   }
 
+  // Only read once the weather is on screen, which is always in the browser.
+  const wide = typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
+
   const sky = weather ? skyKind(weather.current.code, weather.current.isDay, weather.current.feels, weather.current.aqi) : "clear-day";
   const updated = weather ? fmtTime(stampToLocal(nowStamp(weather.utcOffsetSeconds, weather.fetchedAt)), h12) : "";
 
@@ -300,7 +311,21 @@ function Main({ boot }: { boot: Boot }) {
                 </button>
               </div>
             )}
+            <Trips
+              w={weather}
+              work={work}
+              workWeather={workForecast.data}
+              workFailed={workForecast.failed}
+              prefs={prefs}
+              place={place}
+              units={units}
+              h12={h12}
+              result={result}
+              dark={isDarkSky(sky)}
+              onEdit={() => setSheet("settings")}
+            />
             <ComingUp items={comingList} />
+            <ActivityCard items={suggestions} date={today} onEdit={() => setSheet("activities")} />
             {al.offer && !!shown.result?.recommendations.length && <AlertsCard al={al} prefs={prefs} h12={h12} onChooseDays={() => setSheet("settings")} />}
             <SeasonCard place={place} weather={weather} />
             {!work && !workDismissed && !(al.offer && shown.result?.recommendations.length) && (
@@ -312,24 +337,6 @@ function Main({ boot }: { boot: Boot }) {
                 }}
               />
             )}
-            <Hourly w={weather} units={units} h12={h12} dark={isDarkSky(sky)} />
-            <div className="stack">
-              <Tiles w={weather} units={units} h12={h12} country={place.countryCode ?? ""} sensitive={prefs.sensitive} />
-              <Trips
-                w={weather}
-                work={work}
-                workWeather={workForecast.data}
-                workFailed={workForecast.failed}
-                prefs={prefs}
-                place={place}
-                units={units}
-                h12={h12}
-                result={result}
-                dark={isDarkSky(sky)}
-                onEdit={() => setSheet("settings")}
-              />
-            </div>
-            <ActivityCard items={suggestions} date={today} onEdit={() => setSheet("activities")} />
             {isLaunchCountry(place.countryCode) && !hasActivities(activities) && !activitiesDismissed && !(al.offer && shown.result?.recommendations.length) && !(!work && !workDismissed) && (
               <ActivityOffer
                 onAdd={() => setSheet("activities")}
@@ -339,7 +346,15 @@ function Main({ boot }: { boot: Boot }) {
                 }}
               />
             )}
-            <Daily w={weather} units={units} dark={isDarkSky(sky)} />
+            <Hourly w={weather} units={units} h12={h12} dark={isDarkSky(sky)} />
+            {/* The rest is there when wanted, out of the way when not. */}
+            <details className="more" open={wide}>
+              <summary>More detail</summary>
+              <div className="more__body">
+                <Tiles w={weather} units={units} h12={h12} country={place.countryCode ?? ""} sensitive={prefs.sensitive} />
+                <Daily w={weather} units={units} dark={isDarkSky(sky)} />
+              </div>
+            </details>
             <footer className="credits">
               <span>
                 Updated <TimeAgo at={weather.fetchedAt} title={updated} />

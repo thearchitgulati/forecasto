@@ -1,13 +1,12 @@
 "use client";
-import type { Sensitivity } from "@/lib/types";
 import { isSnow } from "@/lib/snow";
 import { useState } from "react";
 import type { Hour, Mode, Place, Prefs, Units, Weather } from "@/lib/types";
 import { returnForecast, type EngineResult } from "@/lib/engine";
-import { dayOfWeek, fmtTemp, fmtTime, fmtWind, minutesOf, nowStamp, stampToLocal } from "@/lib/format";
+import { dayOfWeek, fmtTemp, fmtTime, fmtWind, localStamp, minutesOf, nowStamp, stampToLocal } from "@/lib/format";
 import { LAUNCH_COUNTRIES } from "@/lib/regions";
 import { thresholdsFor } from "@/lib/regions";
-import { verdict } from "@/lib/verdict";
+import { tripRead } from "@/lib/notable";
 import { addDays, isOvernight, retDate, shiftRunning } from "@/lib/shift";
 import { WeatherIcon } from "./WeatherIcon";
 import { Sheet } from "./Sheet";
@@ -29,10 +28,10 @@ function modesLabel(modes: Mode[]): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-function Trip({ label, where, at, hour, hours, units, h12, country, dark, sensitive }: { sensitive?: Sensitivity[]; label: string; where?: string; at: string; hour: Hour; hours: Hour[]; units: Units; h12: boolean; country: string; dark: boolean }) {
-  const v = verdict(hour, country, hours, sensitive);
+function Trip({ label, where, at, hour, forecast, prefs, units, h12, country, dark, done }: { label: string; where?: string; at: string; hour: Hour; forecast: Weather; prefs: Prefs; units: Units; h12: boolean; country: string; dark: boolean; done: boolean }) {
+  const v = tripRead(hour, forecast, prefs, country, units, h12);
   return (
-    <div className="trip">
+    <div className={done ? "trip trip--done" : "trip"}>
       <div className="trip__when">
         <span className="trip__label">{label}</span>
         <strong className="trip__time">{fmtTime(at, h12)}</strong>
@@ -51,7 +50,7 @@ function Trip({ label, where, at, hour, hours, units, h12, country, dark, sensit
           <span>Gusts</span> {fmtWind(hour.gust, units)}
         </li>
       </ul>
-      <span className={`trip__chip trip__chip--${v.tone}`}>{v.text}</span>
+      <span className={`trip__chip trip__chip--${done ? "done" : v.tone}`}>{done ? "Done" : v.text}</span>
     </div>
   );
 }
@@ -77,7 +76,8 @@ function TripsInfo({
   const t = thresholdsFor(country);
   const labels: { name: string; color: string; when: string }[] = [
     { name: "Looks fine", color: "#3DBE6B", when: "Nothing in the forecast that should change your plans." },
-    { name: "Rain likely", color: "#3B6FD1", when: "A 40% or higher chance of rain that hour." },
+    { name: "…, as usual", color: "#3DBE6B", when: "Cold, hot or windy, but much like the past week." },
+    { name: "Rain possible or likely", color: "#3B6FD1", when: t ? `Possible from a ${t.rainPossible}% chance that hour, likely from ${t.rainLikely}%.` : "A good chance of rain that hour." },
     { name: "Snow", color: "#5B8BC9", when: "Snow is forecast for that hour." },
     { name: "May be icy", color: "#5B8BC9", when: "At or below freezing after rain or snow. Shows “Freezing rain” when that is forecast." },
     { name: "Foggy", color: "#6B7280", when: "Visibility under 1 km (about half a mile). Dense fog is under 200 m." },
@@ -199,6 +199,7 @@ export function Trips({
   const back = at(backDate, prefs.ret, home);
   if (!out || !back) return null;
   const usual = prefs.days.includes(dayOfWeek(date));
+  const passed = (h: Hour) => localStamp(h.time) + 60 <= now;
   const updated = fmtTime(stampToLocal(nowStamp(w.utcOffsetSeconds, w.fetchedAt)), h12);
   return (
     <section className="card trips" aria-labelledby="trips-h">
@@ -227,8 +228,8 @@ export function Trips({
         </div>
       </div>
       <div className="trips__list">
-        <Trip label={overnight ? `Leave · ${dayName(date)}` : "Leave"} where={work ? place.name : undefined} at={`${date}T${prefs.leave}`} hour={out} hours={w.hourly} units={units} h12={h12} country={place.countryCode} dark={dark} sensitive={prefs.sensitive} />
-        <Trip label={overnight ? `Back · ${dayName(backDate)}` : "Come back"} where={atWork ? work?.name : work ? place.name : undefined} at={`${backDate}T${prefs.ret}`} hour={back} hours={home.hourly} units={units} h12={h12} country={place.countryCode} dark={dark} sensitive={prefs.sensitive} />
+        <Trip label={overnight ? `Leave · ${dayName(date)}` : "Leave"} where={work ? place.name : undefined} at={`${date}T${prefs.leave}`} hour={out} forecast={w} prefs={prefs} units={units} h12={h12} country={place.countryCode} dark={dark} done={passed(out)} />
+        <Trip label={overnight ? `Back · ${dayName(backDate)}` : "Come back"} where={atWork ? work?.name : work ? place.name : undefined} at={`${backDate}T${prefs.ret}`} hour={back} forecast={home} prefs={prefs} units={units} h12={h12} country={place.countryCode} dark={dark} done={passed(back)} />
       </div>
       <p className="trips__foot">
         {[modesLabel(prefs.modes), daysLabel(prefs.days)].filter(Boolean).join(" · ")}

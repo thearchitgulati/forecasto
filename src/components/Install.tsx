@@ -76,14 +76,25 @@ export function InstallInstructions({ platform }: { platform: Platform }) {
   return null;
 }
 
-/** The prompt: only after the first recommendation, never in the first 10 s, once per visit, snoozed 7 days when dismissed. */
+/** The prompt: only once the person has scrolled past the answer, never in the first 10 s, once per visit, snoozed 7 days when dismissed. */
 export function InstallPrompt({ ready, evt, onUsed }: { ready: boolean; evt: BIPEvent | null; onUsed: () => void }) {
   const [show, setShow] = useState(false);
   const [platform, setPlatform] = useState<Platform>("none");
   const [shownOnce, setShownOnce] = useState(false);
 
+  const [scrolled, setScrolled] = useState(false);
+
+  // It never covers the answer: wait until the person has moved on past it.
   useEffect(() => {
-    if (!ready || shownOnce) return;
+    const onScroll = () => {
+      if (window.scrollY > 300) setScrolled(true);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    if (!ready || !scrolled || shownOnce) return;
     const elapsed = performance.now();
     const t = setTimeout(
       () => {
@@ -97,7 +108,7 @@ export function InstallPrompt({ ready, evt, onUsed }: { ready: boolean; evt: BIP
       Math.max(0, 10_000 - elapsed),
     );
     return () => clearTimeout(t);
-  }, [ready, evt, shownOnce]);
+  }, [ready, scrolled, evt, shownOnce]);
 
   useEffect(() => {
     document.documentElement.classList.toggle("has-install", show);

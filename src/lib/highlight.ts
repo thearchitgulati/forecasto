@@ -81,7 +81,8 @@ export function highlight(w: Weather, country: string, units: Units, h12: boolea
   return {
     kind: found.kind,
     label: found.label,
-    title: `${found.name} ${when}`,
+    // Below the level we call "likely", say so.
+    title: `${found.kind === "rain" && max(hours.filter(found.hit), (h) => h.pop) < t.rainLikely ? "Rain possible" : found.name} ${when}`,
     note: found.note(hours.filter(found.hit)),
     bars: hours.map((h) => ({ time: h.time, height: Math.max(0.08, Math.min(1, found.height(h))), hit: found.hit(h) })),
   };

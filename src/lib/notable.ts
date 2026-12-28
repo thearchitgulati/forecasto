@@ -6,6 +6,7 @@ import type { Hour, Prefs, Recommendation, Units, Weather } from "./types";
 import { returnForecast, type EngineResult } from "./engine";
 import { thresholdsFor } from "./regions";
 import { fogLevel } from "./fog";
+import { verdict, type Verdict } from "./verdict";
 import { iceRisk, isSnow } from "./snow";
 import { fmtTemp, fmtTime, fmtWind, localStamp, dayOfWeek, stampToLocal } from "./format";
 import { addDays, retDate } from "./shift";
@@ -62,6 +63,100 @@ const FREE_DAY = ["08:00", "13:00", "18:00"];
 
 const hourAt = (f: Weather, date: string, hm: string) => f.hourly.find((h) => h.time === `${date}T${hm.slice(0, 2)}:00`);
 
+/** The same hour on each of the seven days before, newest first. */
+export const pastHours = (f: Weather, h: Hour) =>
+  [1, 2, 3, 4, 5, 6, 7].map((n) => hourAt(f, addDays(h.time.slice(0, 10), -n), h.time.slice(11, 16))).filter((x): x is Hour => !!x);
+
+/** 0 for air that's fine for this person, rising with each worse band. */
+export const airLevel = (a: number | null, limit: number) => (a === null || a < limit ? 0 : a > 300 ? 3 : a > 200 ? 2 : 1);
+
+/**
+ * Worse air than the week's usual and than the day before: air that drifts over a line and back isn't
+ * news. With no history to compare against, any air over the limit counts when `unknown` is true.
+ */
+export function worseAir(h: Hour, past: Hour[], limit: number, unknown = false): boolean {
+  const usual = past.map((x) => x.aqi).filter((a): a is number => a !== null).sort((a, b) => a - b);
+  if (usual.length < 3) return unknown && airLevel(h.aqi, limit) > 0;
+  return airLevel(h.aqi, limit) > airLevel(usual[Math.floor(usual.length / 2)], limit) && (!past[0] || airLevel(h.aqi, limit) > airLevel(past[0].aqi, limit));
+}
+
+/** Fog is news when it is dense, or wasn't there at this hour the day before. */
+export function newFog(h: Hour, past: Hour[]): boolean {
+  const fog = fogLevel(h);
+  return !!fog && (fog === "dense" || !past[0] || !fogLevel(past[0]));
+}
+
+/** Everything that stands out about one hour out of doors. `f` is that place's forecast. */
+export function judgeHour(
+  h: Hour,
+  f: Weather,
+  prefs: Prefs,
+  country: string,
+  units: Units,
+  h12: boolean,
+  { leg = "leave" as Leg, dryStart = false, aqiAvailable = f.aqiAvailable, nowS = undefined as number | undefined } = {},
+): Notable[] {
+  const t = thresholdsFor(country, prefs.sensitive);
+  if (!t) return [];
+  const has = (m: Prefs["modes"][number]) => prefs.modes.includes(m);
+  const exposed = has("bike") || has("walk");
+  const found: Notable[] = [];
+  const wet = !isSnow(h) && h.pop >= t.rainLikely;
+  const at = fmtTime(h.time, h12, true);
+  const day = h.time.slice(0, 10);
+  // The same hour on each of the seven days before, newest first.
+  const past = [1, 2, 3, 4, 5, 6, 7].map((n) => hourAt(f, addDays(day, -n), h.time.slice(11, 16))).filter((x): x is Hour => !!x);
+  const add = (kind: Kind, danger: boolean, text: string, tip = "") => found.push({ kind, danger, leg, hour: h, text, tip });
+
+  const ice = iceRisk(h, f.hourly);
+  if (ice) add("ice", true, ice === "freezing-rain" ? `Freezing rain at ${at}` : `May be icy at ${at}`, has("bike") ? "Avoid riding if you can." : "Watch your step.");
+  if (h.code >= 95) add("storm", true, `Thunderstorms around ${at}`, "Wait them out if you can.");
+  if (h.gust >= 60) add("gale", true, `Gusts of ${fmtWind(h.gust, units)} at ${at}`, "Allow extra time.");
+  if (isSnow(h)) add("snow", true, `Snow at ${at}`, "Allow extra time.");
+  else if (h.precip >= 7) add("downpour", true, `Heavy rain at ${at}`, "Allow extra time.");
+  if (h.feels >= t.extremeHeat) add("heat", true, `Feels like ${fmtTemp(h.feels, units)} at ${at}`, "Go earlier or later if you can.");
+  if (h.feels <= -20) add("freeze", true, `Feels like ${fmtTemp(h.feels, units)} at ${at}`, "Cover all skin.");
+
+  const fog = fogLevel(h);
+  if (fog && (fog === "dense" || !past[0] || !fogLevel(past[0])))
+    add("fog", fog === "dense", fog === "dense" ? `Dense fog at ${at}` : `Fog at ${at}`, has("bike") ? "Use lights." : has("car") ? "Use low beams." : "");
+
+  const afterDrySpell = past.length >= 3 && past.slice(0, 3).every((x) => x.precip < 0.2);
+  // Rain that turns up only for the way home is the one most easily missed.
+  const onlyLater = leg === "ret" && dryStart;
+  if (wet && (afterDrySpell || onlyLater))
+    add(
+      "rain",
+      false,
+      onlyLater ? `Dry when you leave, rain at ${at} (${h.pop}%)` : `Rain at ${at} (${h.pop}%), the first in a few days`,
+      has("bike") ? "Pack waterproofs." : has("car") && !has("walk") && !has("transit") ? "Allow extra time." : "Take an umbrella.",
+    );
+
+  if (past.length >= 3) {
+    const feels = past.map((x) => x.feels).sort((a, b) => a - b);
+    const mid = feels.length % 2 ? feels[(feels.length - 1) / 2] : (feels[feels.length / 2 - 1] + feels[feels.length / 2]) / 2;
+    const diff = h.feels - mid;
+    if (Math.abs(diff) >= 4 && (h.feels <= feels[0] - 2 || h.feels >= feels[feels.length - 1] + 2)) {
+      const kind = diff < 0 ? "colder" : "warmer";
+      const sinceDayBefore = h.feels - past[0].feels;
+      // Compare with the day before when it tells the same story: people remember how that felt.
+      const useDayBefore = Math.sign(sinceDayBefore) === Math.sign(diff) && Math.abs(sinceDayBefore) >= 4;
+      const gap = Math.abs(useDayBefore ? sinceDayBefore : diff);
+      const degrees = Math.round(units.temp === "f" ? gap * 1.8 : gap);
+      const today = nowS === undefined ? null : stampToLocal(nowS).slice(0, 10);
+      const before = today === day ? "yesterday" : today && addDays(today, 1) === day ? "today" : "the day before";
+      add(kind, false, `${degrees}° ${kind} than ${useDayBefore ? before : "this week"} at ${at}`);
+    }
+  }
+
+  if (h.gust >= 40 && h.gust < 60 && past.length >= 3 && h.gust >= Math.max(...past.map((x) => x.gust)) + 10)
+    add("wind", false, `Gusts of ${fmtWind(h.gust, units)} at ${at}, the strongest this week`, has("bike") ? "Allow extra time." : "");
+
+  if (exposed && aqiAvailable && worseAir(h, past, t.aqi))
+    add("air", false, `Worse air at ${at} (AQI ${h.aqi})`, "A mask helps.");
+  return found.sort((a, b) => Number(b.danger) - Number(a.danger) || ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
+}
+
 export function notable(
   w: Weather,
   prefs: Prefs,
@@ -76,8 +171,6 @@ export function notable(
 ): Notable[] {
   const t = thresholdsFor(country, prefs.sensitive);
   if (!t) return [];
-  const has = (m: Prefs["modes"][number]) => prefs.modes.includes(m);
-  const exposed = has("bike") || has("walk");
 
   const outings: { leg: Leg; f: Weather; h: Hour | undefined }[] = prefs.days.includes(dayOfWeek(date))
     ? [
@@ -94,66 +187,32 @@ export function notable(
     // Judged even once that trip has gone, so rain saved up for the way home is still spotted.
     if (leg === "leave") dryStart = !wet;
     if (nowS !== undefined && localStamp(h.time) + 60 <= nowS) continue;
-    const at = fmtTime(h.time, h12, true);
-    const day = h.time.slice(0, 10);
-    // The same hour on each of the seven days before, newest first.
-    const past = [1, 2, 3, 4, 5, 6, 7].map((n) => hourAt(f, addDays(day, -n), h.time.slice(11, 16))).filter((x): x is Hour => !!x);
-    const add = (kind: Kind, danger: boolean, text: string, tip = "") => found.push({ kind, danger, leg, hour: h, text, tip });
-
-    const ice = iceRisk(h, f.hourly);
-    if (ice) add("ice", true, ice === "freezing-rain" ? `Freezing rain at ${at}` : `May be icy at ${at}`, has("bike") ? "Avoid riding if you can." : "Watch your step.");
-    if (h.code >= 95) add("storm", true, `Thunderstorms around ${at}`, "Wait them out if you can.");
-    if (h.gust >= 60) add("gale", true, `Gusts of ${fmtWind(h.gust, units)} at ${at}`, "Allow extra time.");
-    if (isSnow(h)) add("snow", true, `Snow at ${at}`, "Allow extra time.");
-    else if (h.precip >= 7) add("downpour", true, `Heavy rain at ${at}`, "Allow extra time.");
-    if (h.feels >= t.extremeHeat) add("heat", true, `Feels like ${fmtTemp(h.feels, units)} at ${at}`, "Go earlier or later if you can.");
-    if (h.feels <= -20) add("freeze", true, `Feels like ${fmtTemp(h.feels, units)} at ${at}`, "Cover all skin.");
-
-    const fog = fogLevel(h);
-    if (fog && (fog === "dense" || !past[0] || !fogLevel(past[0])))
-      add("fog", fog === "dense", fog === "dense" ? `Dense fog at ${at}` : `Fog at ${at}`, has("bike") ? "Use lights." : has("car") ? "Use low beams." : "");
-
-    const afterDrySpell = past.length >= 3 && past.slice(0, 3).every((x) => x.precip < 0.2);
-    // Rain that turns up only for the way home is the one most easily missed.
-    const onlyLater = leg === "ret" && dryStart;
-    if (wet && (afterDrySpell || onlyLater))
-      add(
-        "rain",
-        false,
-        onlyLater ? `Dry when you leave, rain at ${at} (${h.pop}%)` : `Rain at ${at} (${h.pop}%), the first in a few days`,
-        has("bike") ? "Pack waterproofs." : has("car") && !has("walk") && !has("transit") ? "Allow extra time." : "Take an umbrella.",
-      );
-
-    if (past.length >= 3) {
-      const feels = past.map((x) => x.feels).sort((a, b) => a - b);
-      const mid = feels.length % 2 ? feels[(feels.length - 1) / 2] : (feels[feels.length / 2 - 1] + feels[feels.length / 2]) / 2;
-      const diff = h.feels - mid;
-      if (Math.abs(diff) >= 4 && (h.feels <= feels[0] - 2 || h.feels >= feels[feels.length - 1] + 2)) {
-        const kind = diff < 0 ? "colder" : "warmer";
-        const sinceDayBefore = h.feels - past[0].feels;
-        // Compare with the day before when it tells the same story: people remember how that felt.
-        const useDayBefore = Math.sign(sinceDayBefore) === Math.sign(diff) && Math.abs(sinceDayBefore) >= 4;
-        const gap = Math.abs(useDayBefore ? sinceDayBefore : diff);
-        const degrees = Math.round(units.temp === "f" ? gap * 1.8 : gap);
-        const today = nowS === undefined ? null : stampToLocal(nowS).slice(0, 10);
-        const before = today === day ? "yesterday" : today && addDays(today, 1) === day ? "today" : "the day before";
-        add(kind, false, `${degrees}° ${kind} than ${useDayBefore ? before : "this week"} at ${at}`);
-      }
-    }
-
-    if (h.gust >= 40 && h.gust < 60 && past.length >= 3 && h.gust >= Math.max(...past.map((x) => x.gust)) + 10)
-      add("wind", false, `Gusts of ${fmtWind(h.gust, units)} at ${at}, the strongest this week`, has("bike") ? "Allow extra time." : "");
-
-    const level = (a: number | null) => (a === null || a < t.aqi ? 0 : a > 300 ? 3 : a > 200 ? 2 : 1);
-    // Against the week's usual, not just yesterday: air that drifts over a line and back isn't news.
-    const usualAir = past.map((x) => x.aqi).filter((a): a is number => a !== null).sort((a, b) => a - b);
-    if (exposed && w.aqiAvailable && usualAir.length >= 3 && level(h.aqi) > level(usualAir[Math.floor(usualAir.length / 2)]) && (!past[0] || level(h.aqi) > level(past[0].aqi)))
-      add("air", false, `Worse air at ${at} (AQI ${h.aqi})`, "A mask helps.");
+    found.push(...judgeHour(h, f, prefs, country, units, h12, { leg, dryStart, aqiAvailable: w.aqiAvailable, nowS }));
   }
 
   // One entry per kind, the earlier trip's first.
   const once = found.filter((n, i) => found.findIndex((x) => x.kind === n.kind) === i);
   return once.sort((a, b) => Number(b.danger) - Number(a.danger) || ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
+}
+
+const TONE: Record<Kind, Verdict["tone"]> = {
+  ice: "cold", storm: "rain", gale: "wind", snow: "cold", downpour: "rain", heat: "hot", freeze: "cold", fog: "fog", rain: "rain", colder: "cold", warmer: "hot", wind: "wind", air: "fog",
+};
+
+/**
+ * The short label for one trip, from the same judgement as the headline: danger first, then rain, then
+ * whatever stands out. Ordinary cold, heat or wind is named as ordinary, so it never reads as a warning
+ * the headline missed.
+ */
+export function tripRead(h: Hour, f: Weather, prefs: Prefs, country: string, units: Units, h12: boolean): Verdict {
+  const found = judgeHour(h, f, prefs, country, units, h12);
+  const base = verdict(h, country, f.hourly, prefs.sensitive);
+  const top = found[0];
+  if (top?.danger) return { text: TITLE[top.kind], tone: TONE[top.kind] };
+  if (base.tone === "rain") return base;
+  if (top) return { text: TITLE[top.kind], tone: TONE[top.kind] };
+  const usual = ["Cold", "Hot", "Gusty", "Foggy"].includes(base.text) && pastHours(f, h).length >= 3;
+  return usual ? { text: `${base.text}, as usual`, tone: "ok" } : base;
 }
 
 export const sentence = (n: Notable) => [`${n.text}.`, n.tip].filter(Boolean).join(" ");

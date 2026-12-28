@@ -22,7 +22,7 @@ describe("assistant", () => {
   it("answers from the forecast for the trips still ahead", () => {
     expect(answer("umbrella", ctx(calm))).toBe("No. The chance of rain on your trips today is 0% at most.");
     expect(answer("umbrella", ctx(wetHome))).toBe("Yes. There’s a 60% chance around 6 PM today.");
-    expect(answer("home", ctx(wetHome))).toContain("Rain likely");
+    expect(answer("home", ctx(wetHome))).toContain("Rain possible"); // 60% is under "likely"
     expect(answer("umbrella", ctx(calm, { now: Date.parse("2026-12-28T22:00Z") }))).toContain("tomorrow");
   });
   it("respects what bothers the person", () => {

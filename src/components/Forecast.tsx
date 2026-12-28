@@ -326,7 +326,7 @@ export function Tiles({ w, units, h12, country, sensitive }: { w: Weather; units
       <div className="tiles">
         <Tile label="Feels like" value={fmtTemp(c.feels, units)} sub={`Actual ${fmtTemp(c.temp, units)}`} icon="M10 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0z" {...info("feels", "feels like")} />
         <Tile label="Humidity" value={`${Math.round(c.humidity)}%`} icon="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z" {...info("humidity", "humidity")} />
-        <Tile label="Wind" value={fmtWind(c.wind, units)} sub={`Gusts ${fmtWind(c.gust, units)}`} icon="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8" {...info("wind", "the wind speed")} />
+        <Tile label="Wind" value={fmtWind(c.wind, units)} sub={`Gusts ${fmtWind(c.gust, units)} now`} icon="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8" {...info("wind", "the wind speed")} />
         <Tile label="UV index" value={String(Math.round(uv))} sub={uvLabel(uv)} icon="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2"
           {...info("uv", "the UV index")}
         />

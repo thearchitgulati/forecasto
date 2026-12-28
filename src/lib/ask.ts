@@ -2,9 +2,9 @@
 // rest of the app. No AI, so it cannot invent anything, and there is no free typing.
 
 import type { Hour, Prefs, Units, Weather } from "./types";
-import { evaluate, returnForecast } from "./engine";
+import { DEFAULT_PREFS, evaluate, returnForecast } from "./engine";
 import { thresholdsFor } from "./regions";
-import { verdict } from "./verdict";
+import { notable, sentence, tripRead } from "./notable";
 import { comingUp, comingUpGrouped } from "./comingup";
 import { suggest, hasActivities, type ActivityPrefs } from "./activities";
 import { fmtTemp, fmtTime, localStamp, minutesOf, nowStamp, stampToLocal } from "./format";
@@ -107,7 +107,10 @@ export function answer(q: QuestionId, c: AskContext, day?: Day): string {
   const temp = (v: number) => fmtTemp(v, c.units);
   const hours = [x.out, x.back].filter((h): h is Hour => !!h);
   if (!hours.length && DAILY.includes(q)) return "I don’t have the forecast for your trips yet. Try refreshing.";
-  const read = (h: Hour, w: Weather) => verdict(h, c.country, w.hourly, c.prefs.sensitive).text;
+  const read = (h: Hour, w: Weather) => tripRead(h, w, c.prefs, c.country, c.units, c.h12).text;
+  // The same judgement as the headline, so an answer never disagrees with it.
+  const prefs = c.prefs.modes.length ? c.prefs : { ...c.prefs, modes: DEFAULT_PREFS.modes };
+  const standsOut = (date: string) => notable(c.w, prefs, c.country, c.units, c.h12, date, c.work, x.nowS);
   // Asking about tomorrow while today is still on: read the advice as of tomorrow's midnight.
   const ahead = x.day === "tomorrow" && startingDay(c) === "today";
   // For a night shift, read it once last night's trip home is over.
@@ -120,12 +123,14 @@ export function answer(q: QuestionId, c: AskContext, day?: Day): string {
   const daySummary = (date: string, name: Day) => {
     const d = c.w.daily.find((v) => v.date === date);
     if (!d) return `I don’t have ${name}’s forecast yet.`;
-    const big = comingUp(c.w, c.country, c.units, c.h12, x.nowS).find((i) => i.date === date);
-    const news = big ? ` ${big.title}, ${big.detail.charAt(0).toLowerCase()}${big.detail.slice(1)}` : " Nothing that should change your plans.";
+    const list = standsOut(date).slice(0, 2);
+    const big = comingUp(c.w, c.country, c.units, c.h12, x.nowS, c.prefs.sensitive).find((i) => i.date === date && !i.kinds.every((k) => list.some((n) => n.kind === k)));
+    const news = [...list.map(sentence), big && `${big.title}, ${big.detail.charAt(0).toLowerCase()}${big.detail.slice(1)}`].filter(Boolean).join(" ") || `Nothing unusual ${name}.`;
     // Today's rain chance counts only what's left of the day, not rain that has already passed.
     const left = c.w.hourly.filter((h) => h.time.startsWith(date) && localStamp(h.time) >= x.nowS - 30);
     const pop = name === "today" && left.length ? Math.max(...left.map((h) => h.pop)) : d.pop;
-    return `${name === "today" ? "Today" : "Tomorrow"}: ${temp(d.min)} to ${temp(d.max)}, ${pop}% chance of rain${name === "today" ? " from now" : ""}.${news}`;
+    // The answer first, then the numbers.
+    return `${news} ${name === "today" ? "Today" : "Tomorrow"}: ${temp(d.min)} to ${temp(d.max)}, ${pop}% chance of rain${name === "today" ? " from now" : ""}.`;
   };
 
   switch (q) {
@@ -156,17 +161,17 @@ export function answer(q: QuestionId, c: AskContext, day?: Day): string {
     }
     case "leave": {
       const r = rec();
-      // Only advice about timing answers this. Anything else is passed on, but not as a new time.
-      if (r) return /Leave \d+ minutes|leave after|go later|until they pass/i.test(r) ? r : `I’d keep your usual time. ${r}`;
-      const h = x.out ?? hours[0];
-      return `No need to change. ${at(h)} ${x.day} looks fine.`;
+      // Only advice about timing changes the time. Anything else is added after the answer.
+      if (r && /Leave \d+ minutes|leave after|go later|until they pass/i.test(r)) return r;
+      const also = standsOut(x.date)[0];
+      return `I’d keep your usual time.${also ? ` Also: ${sentence(also)}` : ""}`;
     }
     case "today":
       return daySummary(x.today, "today");
     case "tomorrow":
       return daySummary(x.tomorrow, "tomorrow");
     case "ahead": {
-      const items = comingUpGrouped(c.w, c.country, c.units, c.h12, x.nowS);
+      const items = comingUpGrouped(c.w, c.country, c.units, c.h12, x.nowS, c.prefs.sensitive);
       return items.length ? items.map((i) => `${i.when}: ${i.title.toLowerCase()}. ${i.detail}`).join("\n") : "Nothing in the next few days that should change your plans.";
     }
     case "air": {

@@ -35,7 +35,7 @@ export function blockedBy(h: Hour, hours: Hour[], activity: Activity, t: Persona
     if (isSnow(h)) return "snow";
     if (fogLevel(h) === "dense") return "dense fog";
   }
-  if (h.pop >= (t.rainLikely < 70 ? 40 : 60)) return isSnow(h) ? "snow" : "rain";
+  if (h.pop >= t.rainLikely) return isSnow(h) ? "snow" : "rain";
   if ((h.aqi ?? 0) >= (t.aqi < 151 ? 151 : 201)) return "very unhealthy air";
   if (h.feels >= t.extremeHeat) return "extreme heat";
   if (activity === "cycle" && h.gust >= 50) return "strong gusts";
@@ -110,6 +110,7 @@ export function suggest(w: Weather, prefs: ActivityPrefs, country: string, units
     const air = h.aqi === null ? "" : h.aqi <= 50 ? "good air" : h.aqi <= 100 ? "fair air" : h.aqi <= 150 ? "air poor for some" : "";
     const facts = [h.pop < 20 ? "Dry" : `${h.pop}% chance of rain`, `feels ${fmtTemp(h.feels, units)}`, air].filter(Boolean).join(", ");
     const cautions: string[] = [];
+    if (h.pop >= t.rainPossible) cautions.push("Rain is possible.");
     if ((h.aqi ?? 0) >= t.aqi) cautions.push((h.aqi ?? 0) >= 151 ? "The air is unhealthy, so take it easy." : "The air may bother you, so take it easy.");
     if (a.id === "dog" && iceRisk(h, w.hourly)) cautions.push("Paths may be icy.");
     if (a.id === "dog" && h.isDay && h.temp >= 25) cautions.push("Pavement may be hot for paws.");
