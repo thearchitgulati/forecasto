@@ -69,7 +69,7 @@ describe("rules engine", () => {
   it("R1 suggests the car to someone who bikes and drives but never takes transit", () => {
     const w = weather((t) => (t.startsWith(DAY) && hourOf(t) === 8 ? { pop: 80 } : {}));
     const r = evaluate(w, { ...bike, modes: ["bike", "car"] }, "US", METRIC, true, at("06:00"))!;
-    expect(r.recommendations.find((x) => x.id === "R1")!.headline).toBe("Take the car today.");
+    expect(r.recommendations.find((x) => x.id === "R1")!.headline).toBe("Rainy ride today.");
   });
 
   it("R4 when rain starts within 30 minutes of leaving", () => {
@@ -125,7 +125,7 @@ describe("rules engine", () => {
     const w = weather((t) => (t.startsWith(NEXT) && hourOf(t) === 8 ? { pop: 85 } : {}));
     const r = evaluate(w, bike, "US", METRIC, true, at("20:30"))!;
     expect(r.target).toBe("tomorrow");
-    expect(r.recommendations[0].headline).toBe("Dress for rain tomorrow.");
+    expect(r.recommendations[0].headline).toBe("Rainy ride tomorrow.");
   });
 
   it("checks the whole daytime on non-commute days", () => {
@@ -210,5 +210,13 @@ describe("ago", () => {
       const text = r.recommendations.map((x) => `${x.headline} ${x.detail}`).join(" ");
       expect(text).not.toMatch(/metro|the bus|the car/i);
     }
+  });
+
+  it("advises a cold, smoggy ride as one message and leaves the choice to the rider", () => {
+    const w = weather(() => ({ feels: 7, temp: 9, aqi: 160 }));
+    const r = evaluate(w, { modes: ["bike", "transit"], leave: "08:00", ret: "18:00" }, "IN", METRIC, true, at("06:00"))!;
+    expect(ids(r)).toEqual(["C1"]);
+    expect(r.recommendations[0]).toMatchObject({ headline: "Cold, smoggy ride today." });
+    expect(r.recommendations[0].detail).toContain("(AQI 160). If you ride: gloves, warm layers and a mask. The metro or bus avoids both.");
   });
 });

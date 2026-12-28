@@ -192,11 +192,13 @@ export const SCENARIOS: Scenario[] = [
       const wet = c.morning.filter((h) => rainy(h, c.t.rainLikely));
       if (!wet.length) return null;
       const chance = Math.max(...wet.map((h) => h.pop));
+      // Say what helps and what the other option is. Whether to go is theirs to decide.
+      const bike = c.modes.has("bike");
       const alt = altMode(c);
-      const tip = alt ? `Take the ${alt} today.` : c.modes.has("bike") ? "Wear waterproofs and use lights." : "Take an umbrella or raincoat.";
+      const tip = `${bike ? "If you ride: waterproofs and lights." : "Take an umbrella or raincoat."}${alt ? ` The ${alt} keeps you dry.` : ""}`;
       return {
-        headline: alt ? `Take the ${alt} today.` : "Dress for rain today.",
-        emphasis: alt ?? "rain",
+        headline: bike ? "Rainy ride today." : "Wet walk today.",
+        emphasis: bike ? "Rainy" : "Wet",
         detail: `Rain is likely ${time(c, wet[0])}–${time(c, plusHour(wet[wet.length - 1].time))} (${chance}%). ${tip}${waitTip(c, (h) => rainy(h, 50))}`,
         footer: { label: "Rain starts", value: time(c, wet[0]) },
       };
@@ -268,10 +270,17 @@ export const SCENARIOS: Scenario[] = [
       if (!cold || cold.feels > c.t.tooColdToBike) return null;
       const t = fmtTemp(cold.feels, c.units);
       const alt = altMode(c);
+      // Cold and bad air on the same ride are one decision, so they are one message.
+      const air = maxBy(both(c).filter((h) => h.aqi !== null), (h) => h.aqi!);
+      const smog = air && air.aqi! >= c.t.aqi ? air.aqi! : null;
+      const felt = `Feels like ${t} on your ride around ${time(c, cold)}`;
       return {
-        headline: alt ? "Too cold to bike today." : "Very cold ride today.",
-        emphasis: "cold",
-        detail: `Feels like ${t} on your ride. ${alt ? `Take the ${alt}, or wear` : "Wear"} gloves and warm layers.`,
+        headline: smog === null ? "Cold ride today." : "Cold, smoggy ride today.",
+        emphasis: "Cold",
+        detail:
+          smog === null
+            ? `${felt}. If you ride: gloves and warm layers.${alt ? ` The ${alt} keeps you warm.` : ""}`
+            : `${felt}, and the air is ${smog >= 151 ? "unhealthy" : "poor for sensitive people"} (AQI ${smog}). If you ride: gloves, warm layers and a mask.${alt ? ` The ${alt} avoids both.` : ""}`,
         footer: { label: "Feels like", value: t },
       };
     },
@@ -440,7 +449,7 @@ const SUPERSEDES: Record<string, string[]> = {
   I1: ["S1", "R1", "R2", "R4"], // the same advice twice, or rain tips that miss the real danger
   R1: ["R4"],
   R2: ["R4"],
-  C1: ["C3"],
+  C1: ["C3", "A2"], // C1 already says it about the air
   C2: ["C3"], // one jacket tip is enough
   H1: ["H2"],
   T1: ["R4"],
