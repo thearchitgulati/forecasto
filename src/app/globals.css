@@ -2597,3 +2597,24 @@ a {
 .settings .days {
   margin-top: 10px;
 }
+
+.missed {
+  margin: 0;
+  text-align: center;
+  font-size: 0.9rem;
+}
+.missed .chips {
+  justify-content: center;
+}
+.missed__ask {
+  width: 100%;
+  font-weight: 700;
+}
+.missed .chip {
+  background: transparent;
+  color: inherit;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+}
+.missed .link {
+  min-height: 40px;
+}

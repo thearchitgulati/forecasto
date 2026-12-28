@@ -1,6 +1,6 @@
 import { rateLimited } from "@/lib/server/guard";
 import { bump } from "@/lib/server/store";
-import { countFor } from "@/lib/stats";
+import { countsFor } from "@/lib/stats";
 
 // Anonymous analytics sink. The analytics tool is still to be chosen (see PRD), so
 // events are validated and written to the server log as one JSON line each, with no
@@ -32,6 +32,9 @@ const EVENTS = new Set([
   "work_removed",
   "activity_added",
   "plan_added",
+  "day_active",
+  "kept",
+  "missed",
   "question_asked",
   "activity_removed",
   "activity_dayoff_open",
@@ -50,8 +53,7 @@ export async function POST(req: Request) {
       if (ALLOWED_PROPS.has(k) && (typeof v === "string" || typeof v === "number")) props[k] = typeof v === "string" ? v.slice(0, 64) : v;
     }
     console.log(JSON.stringify({ t: new Date().toISOString(), event: body.event, id, props }));
-    const count = countFor(body.event, props.result, props.ids);
-    if (count) await bump(count);
+    for (const count of countsFor(body.event, props.result, props.ids)) await bump(count);
     return new Response(null, { status: 204 });
   } catch {
     return new Response(null, { status: 400 });

@@ -9,6 +9,7 @@ import type { Lead } from "./alerts";
 import type { ActivityPrefs } from "./activities";
 import type { Seen } from "./changes";
 import type { Plan } from "./plans";
+import type { Usage } from "./usage";
 
 const K = {
   prefs: "fc.prefs",
@@ -31,6 +32,7 @@ const K = {
   eveningSeen: "fc.eveningNoticeSeen",
   forecasts: "fc.seenForecasts",
   plans: "fc.plans",
+  usage: "fc.usage",
 };
 
 export type AlertPrefs = {
@@ -142,6 +144,9 @@ export const store = {
     write(K.lastOpen, today);
     return { first: last !== today, returning: last !== null };
   },
+
+  getUsage: () => read<Usage>(K.usage),
+  setUsage: (u: Usage) => write(K.usage, u),
 
   getPlans: () => read<Plan[]>(K.plans) ?? [],
   setPlans: (p: Plan[]) => write(K.plans, p),

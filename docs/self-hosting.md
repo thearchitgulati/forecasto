@@ -35,3 +35,9 @@ Daily totals (numbers only):
 ```bash
 curl -H "Authorization: Bearer $ADMIN_SECRET" "https://your-site/api/push/stats?days=14"
 ```
+
+For a readable summary (who stays, whether alerts stay on, what people say was missed):
+
+```bash
+SITE=https://your-site node scripts/report.mjs 28
+```

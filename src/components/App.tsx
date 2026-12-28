@@ -1,4 +1,6 @@
 "use client";
+import { countDay } from "@/lib/usage";
+import { Missed } from "./Missed";
 import { nextDate, planHeadline, readPlan, type Plan, type PlanKind } from "@/lib/plans";
 import { PlansCard, PlansSheet, type PlanRow } from "./Plans";
 import { changeNote, remember, type Seen } from "@/lib/changes";
@@ -297,6 +299,12 @@ function Main({ boot }: { boot: Boot }) {
     if (!opened.current) {
       opened.current = true;
       const { returning } = store.firstOpenToday();
+      const counted = countDay(store.getUsage(), new Date().toISOString().slice(0, 10), returning);
+      if (counted) {
+        store.setUsage(counted.usage);
+        track("day_active", { result: counted.band, ids: store.getAlerts().on ? "alerts_on" : "alerts_off" });
+        if (counted.kept) track("kept");
+      }
       track("app_open", { mode: isStandalone() ? "installed" : "browser", region: place.countryCode, visit: returning ? "returning" : "new" });
       const day = stampToLocal(nowStamp(weather.utcOffsetSeconds)).slice(0, 10);
       if (hasActivities(store.getActivities()) && !prefs.days.includes(dayOfWeek(day))) track("activity_dayoff_open");
@@ -421,6 +429,7 @@ function Main({ boot }: { boot: Boot }) {
                 <Daily w={weather} units={units} dark={isDarkSky(sky)} />
               </div>
             </details>
+            <Missed key={today} date={today} quiet={!shown.result?.recommendations.length && !planLead} />
             <footer className="credits">
               <span>
                 Updated <TimeAgo at={weather.fetchedAt} title={updated} />

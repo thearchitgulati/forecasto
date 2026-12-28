@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countFor } from "./stats";
+import { countFor, countsFor } from "./stats";
 
 describe("daily totals", () => {
   it("counts alert actions", () => {
@@ -25,5 +25,17 @@ describe("advice ratings", () => {
   it("refuses anything that is not a scenario id", () => {
     expect(countFor("advice_rated", "yes", "R1; DEL subs")).toBeNull();
     expect(countFor("advice_rated", "maybe", "R1")).toBeNull();
+  });
+});
+
+describe("staying and missing", () => {
+  it("counts the day, alerts and what was missed", () => {
+    expect(countsFor("day_active", "new", "alerts_on")).toEqual(["opened_new", "opened_alerts_on"]);
+    expect(countsFor("missed", "quiet", "rain")).toEqual(["missed_rain", "missed_when_quiet"]);
+    expect(countsFor("kept")).toEqual(["kept_14"]);
+  });
+  it("refuses unknown values", () => {
+    expect(countsFor("day_active", "forever")).toEqual([]);
+    expect(countsFor("missed", "quiet", "aliens")).toEqual([]);
   });
 });

@@ -1,7 +1,25 @@
 // Daily alert totals: which actions are counted. Only numbers are kept, never who did what.
 
-export const COUNTS = ["card_shown", "turn_on_tap", "permission_denied", "enabled", "disabled", "sent", "opened", "rated_useful", "rated_not_useful", "advice_shown", "work_added", "work_removed", "activity_added_run", "activity_added_dog", "activity_added_cycle", "activity_dayoff_open", "plan_added_school", "plan_added_washing", "plan_added_other", "question_asked"] as const;
+export const COUNTS = ["card_shown", "turn_on_tap", "permission_denied", "enabled", "disabled", "sent", "opened", "rated_useful", "rated_not_useful", "advice_shown", "work_added", "work_removed", "activity_added_run", "activity_added_dog", "activity_added_cycle", "activity_dayoff_open", "plan_added_school", "plan_added_washing", "plan_added_other", "question_asked", "opened_new", "opened_days_1_6", "opened_days_7_13", "opened_days_14_up", "opened_before", "opened_alerts_on", "kept_14", "missed_rain", "missed_temperature", "missed_wind", "missed_air", "missed_other", "missed_when_quiet"] as const;
 export type Count = (typeof COUNTS)[number] | `advice_${"yes" | "no"}:${string}`;
+
+const BANDS = ["new", "days_1_6", "days_7_13", "days_14_up", "before"];
+const MISSED = ["rain", "temperature", "wind", "air", "other"];
+
+/** Every total an app event adds to. Some events add to more than one. */
+export function countsFor(event: string, result?: unknown, id?: unknown): Count[] {
+  if (event === "day_active") {
+    if (typeof result !== "string" || !BANDS.includes(result)) return [];
+    return [`opened_${result}` as Count, ...(id === "alerts_on" ? (["opened_alerts_on"] as const) : [])];
+  }
+  if (event === "kept") return ["kept_14"];
+  if (event === "missed") {
+    if (typeof id !== "string" || !MISSED.includes(id)) return [];
+    return [`missed_${id}` as Count, ...(result === "quiet" ? (["missed_when_quiet"] as const) : [])];
+  }
+  const one = countFor(event, result, id);
+  return one ? [one] : [];
+}
 
 /** The total an app event adds to, if any. */
 export function countFor(event: string, result?: unknown, id?: unknown): Count | null {

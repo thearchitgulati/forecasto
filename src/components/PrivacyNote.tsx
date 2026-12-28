@@ -13,6 +13,7 @@ export function PrivacyNote({ onClose }: { onClose: () => void }) {
           <li>If you add activities, they and your usual times stay in this browser. We only count totals, such as how many people added running.</li>
           <li>A small cookie remembers your place and units. Nothing else.</li>
           <li>We count daily users with a random ID that isn’t linked to you, your place or your habits.</li>
+          <li>To learn whether the app is useful, we add up how many people are new or have stayed a while, how many have alerts on, and what people say we missed. These are totals only.</li>
           <li>“Reset my data” in settings deletes everything Forecasto has stored on this device, and your alert record if you have one.</li>
         </ul>
         <p>If you turn on alerts, we keep a small record on our server so we can message you before you leave: your notification address, your home and work areas rounded to about 1 km, your usual times and days, the names, days and times of your plans, how you travel, any weather you’ve said bothers you, your units and your first name (only while “Use my name in alerts” is on). No email, no account, and never your movements. “Turn off” in settings deletes it straight away, and it is also deleted after six months with no app opens and no alerts.</p>
