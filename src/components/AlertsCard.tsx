@@ -7,10 +7,11 @@ import { store } from "@/lib/storage";
 import type { AlertsApi } from "./useAlerts";
 
 /** The opt-in card, shown under a real warning. On iPhone in Safari it explains the home-screen step first. */
-export function AlertsCard({ al, prefs, h12 }: { al: AlertsApi; prefs: Prefs; h12: boolean }) {
+export function AlertsCard({ al, prefs, h12, onChooseDays }: { al: AlertsApi; prefs: Prefs; h12: boolean; onChooseDays: () => void }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const needsInstall = al.avail === "needs-install";
+  const noDays = !prefs.days.length; // alerts only go out on the usual days
 
   useEffect(() => {
     // Once per device, so the opt-in rate counts people rather than visits.
@@ -36,7 +37,9 @@ export function AlertsCard({ al, prefs, h12 }: { al: AlertsApi; prefs: Prefs; h1
       <p className="alerts-card__text">
         {needsInstall
           ? "Add Forecasto to your home screen first: tap the Share button, then Add to Home Screen. Open it from there and you can turn on alerts."
-          : `We’ll message you about ${al.alerts.lead} minutes before you leave at ${fmtTime(prefs.leave, h12)}, and before you head home. Only when the weather changes your plan.`}
+          : noDays
+            ? "Alerts go out on your usual days, and none are picked. Choose your days to use them."
+            : `We’ll message you about ${al.alerts.lead} minutes before you leave at ${fmtTime(prefs.leave, h12)}, and before you head home. Only when the weather changes your plan.`}
       </p>
       {problem && (
         <p className="alerts-card__problem" role="alert">
@@ -44,7 +47,12 @@ export function AlertsCard({ al, prefs, h12 }: { al: AlertsApi; prefs: Prefs; h1
         </p>
       )}
       <div className="alerts-card__actions">
-        {!needsInstall && (
+        {!needsInstall && noDays && (
+          <button className="btn btn--primary btn--sm" onClick={onChooseDays}>
+            Choose days
+          </button>
+        )}
+        {!needsInstall && !noDays && (
           <button className="btn btn--primary btn--sm" onClick={turnOn} disabled={busy}>
             {busy ? "Turning on…" : "Turn on alerts"}
           </button>

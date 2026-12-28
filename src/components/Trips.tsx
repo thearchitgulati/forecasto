@@ -4,10 +4,11 @@ import { isSnow } from "@/lib/snow";
 import { useState } from "react";
 import type { Hour, Mode, Place, Prefs, Units, Weather } from "@/lib/types";
 import { returnForecast, type EngineResult } from "@/lib/engine";
-import { dayOfWeek, fmtTemp, fmtTime, fmtWind, localStamp, minutesOf, nowStamp, stampToLocal } from "@/lib/format";
+import { dayOfWeek, fmtTemp, fmtTime, fmtWind, minutesOf, nowStamp, stampToLocal } from "@/lib/format";
 import { LAUNCH_COUNTRIES } from "@/lib/regions";
 import { thresholdsFor } from "@/lib/regions";
 import { verdict } from "@/lib/verdict";
+import { addDays, isOvernight, retDate, shiftRunning } from "@/lib/shift";
 import { WeatherIcon } from "./WeatherIcon";
 import { Sheet } from "./Sheet";
 import { track } from "@/lib/analytics";
@@ -180,14 +181,22 @@ export function Trips({
   const now = nowStamp(w.utcOffsetSeconds);
   const today = stampToLocal(now).slice(0, 10);
   const date =
-    result?.targetDate ??
-    (now % 1440 > minutesOf(prefs.ret) + 60 ? stampToLocal(localStamp(`${today}T00:00`) + 1440).slice(0, 10) : today);
+    result?.tripDate ??
+    (shiftRunning(now, prefs)
+      ? addDays(today, -1)
+      : !isOvernight(prefs) && now % 1440 > minutesOf(prefs.ret) + 60
+        ? addDays(today, 1)
+        : today);
+  const backDate = retDate(date, prefs);
+  const overnight = isOvernight(prefs);
+  // Night shifts span two days, so each trip says which day it is on.
+  const dayName = (d: string) => (d === today ? "Today" : d === addDays(today, 1) ? "Tomorrow" : d === addDays(today, -1) ? "Yesterday" : DAY[dayOfWeek(d)]);
   const when = date === today ? "today" : "tomorrow";
   const home = returnForecast(w, workWeather);
   const atWork = home !== w; // the trip home really is using Work's forecast
-  const at = (hm: string, f = w) => f.hourly.find((h) => h.time === `${date}T${hm.slice(0, 2)}:00`);
-  const out = at(prefs.leave);
-  const back = at(prefs.ret, home);
+  const at = (d: string, hm: string, f = w) => f.hourly.find((h) => h.time === `${d}T${hm.slice(0, 2)}:00`);
+  const out = at(date, prefs.leave);
+  const back = at(backDate, prefs.ret, home);
   if (!out || !back) return null;
   const usual = prefs.days.includes(dayOfWeek(date));
   const updated = fmtTime(stampToLocal(nowStamp(w.utcOffsetSeconds, w.fetchedAt)), h12);
@@ -195,7 +204,7 @@ export function Trips({
     <section className="card trips" aria-labelledby="trips-h">
       <div className="card__head">
         <h2 id="trips-h" className="card__title">
-          Your trips {when}
+          {overnight ? "Your shift trips" : `Your trips ${when}`}
         </h2>
         <div className="trips__actions">
           <button
@@ -218,8 +227,8 @@ export function Trips({
         </div>
       </div>
       <div className="trips__list">
-        <Trip label="Leave" where={work ? place.name : undefined} at={`${date}T${prefs.leave}`} hour={out} hours={w.hourly} units={units} h12={h12} country={place.countryCode} dark={dark} sensitive={prefs.sensitive} />
-        <Trip label="Come back" where={atWork ? work?.name : work ? place.name : undefined} at={`${date}T${prefs.ret}`} hour={back} hours={home.hourly} units={units} h12={h12} country={place.countryCode} dark={dark} sensitive={prefs.sensitive} />
+        <Trip label={overnight ? `Leave · ${dayName(date)}` : "Leave"} where={work ? place.name : undefined} at={`${date}T${prefs.leave}`} hour={out} hours={w.hourly} units={units} h12={h12} country={place.countryCode} dark={dark} sensitive={prefs.sensitive} />
+        <Trip label={overnight ? `Back · ${dayName(backDate)}` : "Come back"} where={atWork ? work?.name : work ? place.name : undefined} at={`${backDate}T${prefs.ret}`} hour={back} hours={home.hourly} units={units} h12={h12} country={place.countryCode} dark={dark} sensitive={prefs.sensitive} />
       </div>
       <p className="trips__foot">
         {[modesLabel(prefs.modes), daysLabel(prefs.days)].filter(Boolean).join(" · ")}

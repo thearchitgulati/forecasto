@@ -268,7 +268,7 @@ function Main({ boot }: { boot: Boot }) {
               </div>
             )}
             <ComingUp items={comingList} />
-            {al.offer && !!result?.recommendations.length && <AlertsCard al={al} prefs={prefs} h12={h12} />}
+            {al.offer && !!result?.recommendations.length && <AlertsCard al={al} prefs={prefs} h12={h12} onChooseDays={() => setSheet("settings")} />}
             <SeasonCard place={place} weather={weather} />
             {!work && !workDismissed && !(al.offer && result?.recommendations.length) && (
               <WorkCard

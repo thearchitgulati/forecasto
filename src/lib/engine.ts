@@ -6,6 +6,7 @@ import { thresholdsFor, type Personal } from "./regions";
 import { fmtVisibility, fogLevel } from "./fog";
 import { iceRisk, isSnow } from "./snow";
 import { fmtTemp, fmtTime, fmtWind, localStamp, minutesOf, nowStamp, stampToLocal, dayOfWeek } from "./format";
+import { addDays, isOvernight, retDate, shiftRunning } from "./shift";
 
 export const DEFAULT_PREFS: Prefs = {
   name: "",
@@ -19,6 +20,8 @@ export type EngineResult = {
   /** "today" or "tomorrow": after the trip home, advice looks ahead to tomorrow. */
   target: "today" | "tomorrow";
   targetDate: string;
+  /** The date the trip out is on. Yesterday while a night shift is still running. */
+  tripDate: string;
   commuteDay: boolean;
   recommendations: Recommendation[];
 };
@@ -50,8 +53,8 @@ const avg = (hs: Hour[], f: (h: Hour) => number) => hs.reduce((s, h) => s + f(h)
 const both = (c: Ctx) => [...c.morning, ...c.ret];
 const time = (c: Ctx, h: Hour | string) => fmtTime(typeof h === "string" ? h : h.time, c.h12, true);
 const plusHour = (t: string) => stampToLocal(localStamp(t) + 60);
-/** The other way to travel, from the user's own modes. */
-const altMode = (c: Ctx) => (c.modes.has("transit") || !c.modes.has("car") ? "metro" : "car");
+/** Another way to travel, only ever one the user said they use. Null when there is none. */
+const altMode = (c: Ctx) => (c.modes.has("transit") ? "metro or bus" : c.modes.has("car") ? "car" : null);
 
 /**
  * On a commute day, when a problem at leaving time is forecast to be over within three hours:
@@ -80,7 +83,7 @@ const fogAdvice = (c: Ctx) =>
 /** What to do on snow or ice, for the most exposed way the user travels. */
 const slipAdvice = (c: Ctx) =>
   c.modes.has("bike")
-    ? `Don’t ride if you can avoid it; take the ${altMode(c)}.`
+    ? `Don’t ride if you can avoid it${altMode(c) ? `; take the ${altMode(c)}` : ""}.`
     : c.modes.has("car")
       ? "Brake early, leave a bigger gap and take corners slowly."
       : c.modes.has("walk")
@@ -190,10 +193,11 @@ export const SCENARIOS: Scenario[] = [
       if (!wet.length) return null;
       const chance = Math.max(...wet.map((h) => h.pop));
       const alt = altMode(c);
+      const tip = alt ? `Take the ${alt} today.` : c.modes.has("bike") ? "Wear waterproofs and use lights." : "Take an umbrella or raincoat.";
       return {
-        headline: `Take the ${alt} today.`,
-        emphasis: alt,
-        detail: `Rain is likely ${time(c, wet[0])}–${time(c, plusHour(wet[wet.length - 1].time))} (${chance}%). Take the ${alt} today.${waitTip(c, (h) => rainy(h, 50))}`,
+        headline: alt ? `Take the ${alt} today.` : "Dress for rain today.",
+        emphasis: alt ?? "rain",
+        detail: `Rain is likely ${time(c, wet[0])}–${time(c, plusHour(wet[wet.length - 1].time))} (${chance}%). ${tip}${waitTip(c, (h) => rainy(h, 50))}`,
         footer: { label: "Rain starts", value: time(c, wet[0]) },
       };
     },
@@ -263,10 +267,11 @@ export const SCENARIOS: Scenario[] = [
       const cold = minBy(both(c), (h) => h.feels);
       if (!cold || cold.feels > c.t.tooColdToBike) return null;
       const t = fmtTemp(cold.feels, c.units);
+      const alt = altMode(c);
       return {
-        headline: "Too cold to bike today.",
+        headline: alt ? "Too cold to bike today." : "Very cold ride today.",
         emphasis: "cold",
-        detail: `Feels like ${t} on your ride. Take the ${altMode(c)}, or wear gloves and warm layers.`,
+        detail: `Feels like ${t} on your ride. ${alt ? `Take the ${alt}, or wear` : "Wear"} gloves and warm layers.`,
         footer: { label: "Feels like", value: t },
       };
     },
@@ -301,7 +306,7 @@ export const SCENARIOS: Scenario[] = [
       return {
         headline: "Wear a warm jacket.",
         emphasis: "warm",
-        detail: homeward ? `Cold on the way home, feels like ${t}. Take a warm jacket.` : `Cold morning, feels like ${t}. Wear a warm jacket.`,
+        detail: homeward ? `Cold on the way home, feels like ${t}. Take a warm jacket.` : `Cold ${isOvernight(c.prefs) ? "when you leave" : "morning"}, feels like ${t}. Wear a warm jacket.`,
         footer: { label: "Feels like", value: t },
       };
     },
@@ -338,7 +343,7 @@ export const SCENARIOS: Scenario[] = [
       return {
         headline: "Hot trip today.",
         emphasis: "Hot",
-        detail: `Hot ride, feels like ${t}. Carry water, or take the ${altMode(c)}.`,
+        detail: `Hot ride, feels like ${t}. Carry water${altMode(c) ? `, or take the ${altMode(c)}` : " and take it easy"}.`,
         footer: { label: "Feels like", value: t },
       };
     },
@@ -375,7 +380,7 @@ export const SCENARIOS: Scenario[] = [
       return {
         headline: "Gusty ride today.",
         emphasis: "Gusty",
-        detail: `Strong gusts on your ride (${g}). Allow extra time or take the ${altMode(c)}.`,
+        detail: `Strong gusts on your ride (${g}). Allow extra time${altMode(c) ? ` or take the ${altMode(c)}` : ""}.`,
         footer: { label: "Gusts", value: g },
       };
     },
@@ -423,7 +428,7 @@ export const SCENARIOS: Scenario[] = [
       return {
         headline: bad ? "The air is unhealthy today." : "The air may bother you today.",
         emphasis: bad ? "unhealthy" : "bother",
-        detail: `The air is ${bad ? "unhealthy" : "poor for sensitive people"} during your commute (AQI ${peak.aqi}). Consider the ${altMode(c)} or wear a mask.`,
+        detail: `The air is ${bad ? "unhealthy" : "poor for sensitive people"} during your commute (AQI ${peak.aqi}). ${altMode(c) ? `Consider the ${altMode(c)} or wear a mask` : "Consider wearing a mask"}.`,
         footer: { label: "AQI", value: String(peak.aqi) },
       };
     },
@@ -478,15 +483,18 @@ export function evaluate(
   const dayStart = (d: string) => localStamp(`${d}T00:00`);
 
   const isCommute = (d: string) => prefs.days.includes(dayOfWeek(d));
-  const endOfDay = (d: string) => dayStart(d) + (isCommute(d) ? retM + 60 : 22 * 60);
+  const endOfDay = (d: string) => dayStart(retDate(d, prefs)) + (isCommute(d) ? retM + 60 : 22 * 60);
+  // Last night's shift comes first until its trip home has passed.
+  const running = shiftRunning(nowS, prefs) && isCommute(addDays(today, -1));
 
   let target: "today" | "tomorrow" = "today";
   let targetDate = today;
-  if (nowS > endOfDay(today)) {
+  if (!running && nowS > (isCommute(today) ? endOfDay(today) : dayStart(today) + 22 * 60)) {
     target = "tomorrow";
     targetDate = stampToLocal(dayStart(today) + 24 * 60).slice(0, 10);
   }
-  const commuteDay = isCommute(targetDate);
+  const tripDate = running ? addDays(today, -1) : targetDate;
+  const commuteDay = isCommute(tripDate);
   const base = dayStart(targetDate);
   const from = target === "today" ? nowS : base;
 
@@ -495,9 +503,10 @@ export function evaluate(
   let ret: Hour[];
   let leaveStamp: number;
   if (commuteDay) {
-    leaveStamp = base + leaveM;
+    leaveStamp = dayStart(tripDate) + leaveM;
+    const retStamp = dayStart(retDate(tripDate, prefs)) + retM;
     morning = leaveStamp + 30 < from ? [] : hoursBetween(weather.hourly, Math.max(leaveStamp - 30, from), leaveStamp + 30);
-    ret = hoursBetween(retHourly, Math.max(base + retM - 60, from), base + retM + 60);
+    ret = hoursBetween(retHourly, Math.max(retStamp - 60, from), retStamp + 60);
   } else {
     leaveStamp = Math.max(base + 7 * 60, from);
     morning = hoursBetween(weather.hourly, leaveStamp, base + 22 * 60);
@@ -540,5 +549,5 @@ export function evaluate(
     recs = recs.map((r) => ({ ...r, detail: r.detail.replace(/ on your ride| during your commute/g, " today") }));
   }
 
-  return { target, targetDate, commuteDay, recommendations: recs.slice(0, 3) };
+  return { target, targetDate, tripDate, commuteDay, recommendations: recs.slice(0, 3) };
 }

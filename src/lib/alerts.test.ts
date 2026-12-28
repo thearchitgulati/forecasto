@@ -156,3 +156,16 @@ describe("old records", () => {
     expect(isStale({ ...old, sent: { leave: "2027-06-15" } } as never, now)).toBe(false);
   });
 });
+
+describe("night shift alerts", () => {
+  // DAY is a Monday; shifts start Monday to Friday.
+  const night = record({ prefs: { name: "", modes: ["bike"], leave: "21:30", ret: "06:30", days: [1, 2, 3, 4, 5] } });
+  it("sends the trip home for shifts that started on a usual day", () => {
+    expect(tripsDue(night, at("06:10", "2026-12-26"), 0)).toEqual([{ trip: "ret", date: "2026-12-26" }]); // Friday's shift
+    expect(tripsDue(night, at("06:10", DAY), 0)).toEqual([]); // Sunday night wasn't one
+  });
+  it("catches a trip just after midnight from the evening before", () => {
+    const late = record({ prefs: { name: "", modes: ["bike"], leave: "16:00", ret: "00:15", days: [1] } });
+    expect(tripsDue(late, at("23:50", DAY), 0)).toEqual([{ trip: "ret", date: "2026-12-22" }]);
+  });
+});

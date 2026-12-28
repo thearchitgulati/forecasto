@@ -44,7 +44,7 @@ function AlertsSection({ al, prefs }: { al: AlertsApi; prefs: Prefs }) {
         <>
           <div className="row">
             <span>A heads-up before you leave, only when the weather changes your plan</span>
-            {avail === "ready" && (
+            {avail === "ready" && prefs.days.length > 0 && (
               <button
                 className="btn btn--primary btn--sm"
                 disabled={busy}
@@ -61,6 +61,7 @@ function AlertsSection({ al, prefs }: { al: AlertsApi; prefs: Prefs }) {
               </button>
             )}
           </div>
+          {!prefs.days.length && <p className="muted small">Alerts go out on your usual days. Pick at least one day above to turn them on.</p>}
           {avail === "denied" && <p className="muted small">Notifications are blocked. Allow them for Forecasto in your browser settings to turn alerts on.</p>}
           {avail === "needs-install" && <p className="muted small">On iPhone, add Forecasto to your home screen first (Share, then Add to Home Screen), then open it from there.</p>}
           {avail === "unsupported" && <p className="muted small">This browser can’t show alerts.</p>}
@@ -72,6 +73,7 @@ function AlertsSection({ al, prefs }: { al: AlertsApi; prefs: Prefs }) {
         </>
       ) : (
         <>
+          {!prefs.days.length && <p className="muted small">No alerts will be sent: pick at least one day above.</p>}
           <div className="row">
             <span>Before you leave ({prefs.leave})</span>
             <Seg label="Alert before you leave" value={onOff(alerts.trips.leave)} options={[["on", "On"], ["off", "Off"]]} onChange={(v) => al.change({ trips: { ...alerts.trips, leave: v === "on" } })} />

@@ -125,7 +125,7 @@ describe("rules engine", () => {
     const w = weather((t) => (t.startsWith(NEXT) && hourOf(t) === 8 ? { pop: 85 } : {}));
     const r = evaluate(w, bike, "US", METRIC, true, at("20:30"))!;
     expect(r.target).toBe("tomorrow");
-    expect(r.recommendations[0].headline).toBe("Take the metro tomorrow.");
+    expect(r.recommendations[0].headline).toBe("Dress for rain tomorrow.");
   });
 
   it("checks the whole daytime on non-commute days", () => {
@@ -135,7 +135,7 @@ describe("rules engine", () => {
     w.hourly = w.hourly.map((h) => (h.time === `${sat}T15:00` ? { ...h, gust: 50 } : h));
     const r = evaluate(w, bike, "GB", UK, true, at("09:00", sat))!;
     expect(r.commuteDay).toBe(false);
-    expect(r.recommendations[0].detail).toBe("Strong gusts today (31 mph). Allow extra time or take the metro.");
+    expect(r.recommendations[0].detail).toBe("Strong gusts today (31 mph). Allow extra time.");
   });
 
   it("shows at most 3 recommendations, ordered by priority", () => {
@@ -185,5 +185,30 @@ describe("ago", () => {
     const r = evaluate(weather(chilly), { modes: ["car"], leave: "08:00", ret: "18:00" }, "GB", METRIC, false, at("14:00"));
     expect(ids(r)).toContain("C3");
     expect(r!.recommendations.find((x) => x.id === "C3")!.detail).toMatch(/^Cold on the way home/);
+  });
+
+  describe("night shifts", () => {
+    const night: Partial<Prefs> = { modes: ["bike"], leave: "21:30", ret: "06:30" };
+    const warmEvenings = weather((t) => (hourOf(t) >= 18 ? { temp: 28, feels: 28 } : { temp: 18, feels: 18 }));
+
+    it("treats the small hours as last night's shift: only the trip home is left", () => {
+      const r = evaluate(warmEvenings, night, "AU", METRIC, false, at("01:30", NEXT))!;
+      expect(r).toMatchObject({ target: "today", targetDate: NEXT, tripDate: DAY });
+      expect(ids(r)).not.toContain("C2"); // was: "28° when you leave but 18° when you head home"
+    });
+    it("pairs tonight with tomorrow morning", () => {
+      const r = evaluate(warmEvenings, night, "AU", METRIC, false, at("15:00"))!;
+      expect(r.tripDate).toBe(DAY);
+      expect(r.recommendations.find((x) => x.id === "C2")?.detail).toContain("28° when you leave but 18°");
+    });
+  });
+
+  it("only suggests transport the person uses", () => {
+    const wet = weather(() => ({ pop: 90, precip: 2, code: 63, feels: -5, temp: 3, gust: 45, aqi: 180 }));
+    for (const modes of [["walk"], ["bike"], ["bike", "walk"]] as Prefs["modes"][]) {
+      const r = evaluate(wet, { modes, leave: "08:00", ret: "18:00" }, "GB", UK, true, at("06:00"))!;
+      const text = r.recommendations.map((x) => `${x.headline} ${x.detail}`).join(" ");
+      expect(text).not.toMatch(/metro|the bus|the car/i);
+    }
   });
 });

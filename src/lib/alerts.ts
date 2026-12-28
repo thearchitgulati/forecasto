@@ -7,6 +7,7 @@ import type { Mode, Sensitivity, Units, Weather } from "./types";
 import { evaluate, returnForecast } from "./engine";
 import { dayOfWeek, fmtTemp, fmtWind, localStamp, nowStamp, stampToLocal } from "./format";
 import { verdict } from "./verdict";
+import { addDays, isOvernight } from "./shift";
 
 export type Trip = "leave" | "ret";
 export const LEADS = [15, 30, 60] as const;
@@ -50,13 +51,19 @@ const timeOf = (r: AlertRecord, trip: Trip) => (trip === "leave" ? r.prefs.leave
  */
 export function tripsDue(r: AlertRecord, nowMs: number, utcOffsetSeconds: number, slack = 0): { trip: Trip; date: string }[] {
   const nowS = nowStamp(utcOffsetSeconds, nowMs);
-  const date = stampToLocal(nowS).slice(0, 10);
+  const today = stampToLocal(nowS).slice(0, 10);
   const out: { trip: Trip; date: string }[] = [];
   for (const trip of ["leave", "ret"] as const) {
-    if (!r.trips[trip] || !r.prefs.days.includes(dayOfWeek(date)) || r.sent[trip] === date) continue;
-    const tripS = localStamp(`${date}T${timeOf(r, trip).slice(0, 5)}`);
-    const alertS = tripS - r.lead;
-    if (nowS >= alertS - slack && nowS < tripS + slack) out.push({ trip, date });
+    if (!r.trips[trip]) continue;
+    // Tomorrow too: the alert for a trip just after midnight is due the evening before.
+    for (const date of [today, addDays(today, 1)]) {
+      // A night shift's trip home belongs to the day the shift started.
+      const startDay = trip === "ret" && isOvernight(r.prefs) ? addDays(date, -1) : date;
+      if (!r.prefs.days.includes(dayOfWeek(startDay)) || r.sent[trip] === date) continue;
+      const tripS = localStamp(`${date}T${timeOf(r, trip).slice(0, 5)}`);
+      const alertS = tripS - r.lead;
+      if (nowS >= alertS - slack && nowS < tripS + slack) out.push({ trip, date });
+    }
   }
   return out;
 }

@@ -7,7 +7,8 @@ import { thresholdsFor } from "./regions";
 import { verdict } from "./verdict";
 import { comingUp, comingUpGrouped } from "./comingup";
 import { suggest, hasActivities, type ActivityPrefs } from "./activities";
-import { fmtTemp, fmtTime, localStamp, nowStamp, stampToLocal } from "./format";
+import { fmtTemp, fmtTime, localStamp, minutesOf, nowStamp, stampToLocal } from "./format";
+import { addDays, isOvernight, retDate, shiftRunning } from "./shift";
 
 export type QuestionId = "wear" | "umbrella" | "leave" | "home" | "today" | "tomorrow" | "ahead" | "air" | "activity";
 /** The day the conversation is about. Follow-up questions stay on it until another day is asked for. */
@@ -80,14 +81,18 @@ function trips(c: AskContext, want?: Day) {
   const home = returnForecast(c.w, c.work);
   const hourAt = (w: Weather, date: string, hm: string) => w.hourly.find((h) => h.time === `${date}T${hm.slice(0, 2)}:00`);
   const later = (date: string, hm: string) => localStamp(`${date}T${hm}`) >= nowS - 30;
-  const date = want === "tomorrow" ? tomorrow : want === "today" || later(today, c.prefs.ret) ? today : tomorrow;
-  const day: Day = date === today ? "today" : "tomorrow";
+  // A night shift still running is "today": its trip home is this morning.
+  const yesterday = addDays(today, -1);
+  const running = shiftRunning(nowS, c.prefs, 30);
+  const tonight = running ? yesterday : today;
+  const date = want === "tomorrow" ? tomorrow : want === "today" || running || later(retDate(today, c.prefs), c.prefs.ret) ? tonight : tomorrow;
+  const day: Day = date === tomorrow ? "tomorrow" : "today";
   return {
     nowS,
     date,
     day,
     out: later(date, c.prefs.leave) ? hourAt(c.w, date, c.prefs.leave) : undefined,
-    back: hourAt(home, date, c.prefs.ret),
+    back: hourAt(home, retDate(date, c.prefs), c.prefs.ret),
     home,
     today,
     tomorrow,
@@ -105,7 +110,9 @@ export function answer(q: QuestionId, c: AskContext, day?: Day): string {
   const read = (h: Hour, w: Weather) => verdict(h, c.country, w.hourly, c.prefs.sensitive).text;
   // Asking about tomorrow while today is still on: read the advice as of tomorrow's midnight.
   const ahead = x.day === "tomorrow" && startingDay(c) === "today";
-  const asOf = ahead ? (localStamp(`${x.tomorrow}T00:00`) * 60 - c.w.utcOffsetSeconds) * 1000 : c.now;
+  // For a night shift, read it once last night's trip home is over.
+  const fromMinute = isOvernight(c.prefs) ? minutesOf(c.prefs.ret) + 61 : 0;
+  const asOf = ahead ? ((localStamp(`${x.tomorrow}T00:00`) + fromMinute) * 60 - c.w.utcOffsetSeconds) * 1000 : c.now;
   const rec = () => {
     const r = evaluate(c.w, c.prefs, c.country, c.units, c.h12, asOf, c.work)?.recommendations[0];
     return r && ahead ? r.detail.replace(/today/g, "tomorrow").replace(/tonight/g, "tomorrow night") : r?.detail;

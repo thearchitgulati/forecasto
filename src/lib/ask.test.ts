@@ -71,3 +71,15 @@ describe("assistant", () => {
     expect(answer("today", ctx(earlier))).toContain("0% chance of rain from now");
   });
 });
+
+describe("assistant on a night shift", () => {
+  const prefs = { ...DEFAULT_PREFS, modes: ["bike" as const], leave: "21:30", ret: "06:30" };
+  const wetThisMorning = [...day("2026-12-28", (h) => (h === 6 ? { pop: 90, code: 63 } : {})), ...day("2026-12-29")];
+  it("answers about this morning's ride home in the small hours", () => {
+    expect(answer("umbrella", ctx(wetThisMorning, { prefs, now: Date.parse("2026-12-28T01:30Z") }))).toBe("Yes. There’s a 90% chance around 6 AM today.");
+  });
+  it("then pairs tonight with tomorrow morning", () => {
+    const wetNext = [...day("2026-12-28"), ...day("2026-12-29", (h) => (h === 6 ? { pop: 80, code: 63 } : {}))];
+    expect(answer("home", ctx(wetNext, { prefs, now: Date.parse("2026-12-28T15:00Z") }))).toContain("80% chance of rain at 6 AM");
+  });
+});

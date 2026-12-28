@@ -34,7 +34,7 @@ export async function POST(req: Request) {
   const p = b.prefs ?? {};
   const modes = Array.isArray(p.modes) ? MODES.filter((m) => p.modes.includes(m)) : [];
   const days = Array.isArray(p.days) ? [...new Set<number>(p.days.filter((d: unknown) => Number.isInteger(d) && (d as number) >= 0 && (d as number) <= 6))] : [];
-  if (lat === null || lon === null || !cc || offset === null || !hhmm.test(p.leave ?? "") || !hhmm.test(p.ret ?? "") || !modes.length || !days.length)
+  if (lat === null || lon === null || !cc || offset === null || !hhmm.test(p.leave ?? "") || !hhmm.test(p.ret ?? "") || !modes.length || !Array.isArray(p.days))
     return json({ error: "Invalid settings" }, 400);
   const sensitive = Array.isArray(p.sensitive) ? SENSITIVE.filter((x) => p.sensitive.includes(x)) : [];
   const lead = LEADS.includes(b.lead) ? (b.lead as Lead) : 30;
