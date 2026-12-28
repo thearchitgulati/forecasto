@@ -1,7 +1,7 @@
 import { json, rateLimited } from "@/lib/server/guard";
 import { allowedEndpoint } from "@/lib/server/push";
 import { getRecord, putRecord, recordId, storeConfigured } from "@/lib/server/store";
-import { LEADS, type AlertRecord, type Lead } from "@/lib/alerts";
+import { LEADS, type AlertRecord, type Lead, DEFAULT_EVENING } from "@/lib/alerts";
 import type { Mode, Sensitivity } from "@/lib/types";
 
 const MODES: Mode[] = ["car", "transit", "bike", "walk"];
@@ -60,6 +60,8 @@ export async function POST(req: Request) {
     useName: b.useName !== false,
     offset,
     sent: old?.sent ?? {},
+    told: old?.told,
+    evening: hhmm.test(b.evening ?? "") ? b.evening : (old?.evening ?? DEFAULT_EVENING),
     createdAt: old?.createdAt ?? Date.now(),
     seenAt: Date.now(),
   };

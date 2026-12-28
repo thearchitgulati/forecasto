@@ -8,7 +8,9 @@ const at = (hm: string, d = DAY) => Date.parse(`${d}T${hm}:00Z`);
 
 function weather(over: (time: string) => Partial<Hour> = () => ({}), utcOffsetSeconds = 0): Weather {
   const hourly: Hour[] = [];
-  for (const d of [DAY, "2026-12-22"]) {
+  // A calm week behind, so there is something to compare with.
+  const past = [14, 15, 16, 17, 18, 19, 20].map((n) => `2026-12-${n}`);
+  for (const d of [...past, DAY, "2026-12-22"]) {
     for (let h = 0; h < 24; h++) {
       const time = `${d}T${String(h).padStart(2, "0")}:00`;
       hourly.push({ time, temp: 15, feels: 15, pop: 0, precip: 0, code: 1, gust: 10, uv: 1, visibility: 10000, isDay: h > 7 && h < 17, aqi: 30, ...over(time) });
@@ -94,7 +96,8 @@ describe("buildAlert", () => {
   it("speaks up when the trip home has rain, in the app's own words", () => {
     const m = buildAlert(weather(rainAt18), record(), "ret", DAY, at("17:35"))!;
     expect(m.title).toMatch(/^Maya, /);
-    expect(m.title.toLowerCase()).toContain("umbrella");
+    expect(m.title.toLowerCase()).toContain("rain on your way home");
+    expect(m.body.toLowerCase()).toContain("umbrella");
     expect(m.body).toContain("80%");
     expect(m.tag).toBe(`ret-${DAY}`);
     expect(m.url).toBe("/?alert=ret");
@@ -167,5 +170,34 @@ describe("night shift alerts", () => {
   it("catches a trip just after midnight from the evening before", () => {
     const late = record({ prefs: { name: "", modes: ["bike"], leave: "16:00", ret: "00:15", days: [1] } });
     expect(tripsDue(late, at("23:50", DAY), 0)).toEqual([{ trip: "ret", date: "2026-12-22" }]);
+  });
+});
+
+describe("the evening message", () => {
+  const eve = "2026-12-20"; // Sunday, before the Monday in question
+  const weekdays = record();
+  it("is due the evening before a usual day, once", () => {
+    expect(tripsDue(weekdays, at("20:05", eve), 0)).toEqual([{ trip: "evening", date: DAY }]);
+    expect(tripsDue({ ...weekdays, sent: { evening: DAY } }, at("20:05", eve), 0)).toEqual([]);
+    expect(tripsDue(weekdays, at("20:05", "2026-12-18"), 0)).toEqual([]); // Saturday isn't one
+    expect(tripsDue({ ...weekdays, evening: "18:00" }, at("18:05", eve), 0)).toHaveLength(1);
+  });
+  it("comes a few hours before a night shift instead", () => {
+    const night = record({ prefs: { ...record().prefs, leave: "21:30", ret: "06:30" } });
+    expect(tripsDue(night, at("18:40"), 0)).toEqual([{ trip: "evening", date: DAY }]);
+  });
+  it("stays quiet when tomorrow is like the week, even if it is cold every day", () => {
+    const winter = weather(() => ({ temp: 4, feels: 2 }));
+    expect(buildAlert(winter, weekdays, "evening", DAY, at("20:05", eve))).toBeNull();
+  });
+  it("says what stands out, and only changes follow", () => {
+    const w = weather((t) => (t.startsWith(DAY) ? { temp: 6, feels: 4 } : {}));
+    const m = buildAlert(w, weekdays, "evening", DAY, at("20:05", eve))!;
+    expect(m.title).toBe("Maya, colder tomorrow");
+    expect(m.body).toContain("11° colder than today at 8 AM.");
+    const told = { ...weekdays, told: { date: DAY, kinds: m.kinds } };
+    expect(buildAlert(w, told, "leave", DAY, at("07:35"))).toBeNull();
+    const foggy = weather((t) => (t.startsWith(DAY) ? { temp: 6, feels: 4, visibility: 400 } : {}));
+    expect(buildAlert(foggy, told, "leave", DAY, at("07:35"))!.title).toBe("Maya, fog when you leave");
   });
 });

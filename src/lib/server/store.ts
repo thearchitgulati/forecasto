@@ -148,8 +148,8 @@ export async function allRecords(): Promise<AlertRecord[]> {
   return out;
 }
 
-export async function markSent(r: AlertRecord, trip: Trip, date: string, offset?: number): Promise<void> {
-  await putRecord({ ...r, sent: { ...r.sent, [trip]: date }, offset: offset ?? r.offset });
+export async function markSent(r: AlertRecord, trip: Trip, date: string, offset?: number, told?: AlertRecord["told"]): Promise<void> {
+  await putRecord({ ...r, sent: { ...r.sent, [trip]: date }, offset: offset ?? r.offset, told: told ?? r.told });
 }
 
 /** The kill switch: while set, the scheduler sends nothing. Lives in Redis so it takes effect without a deploy. */

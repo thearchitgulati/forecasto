@@ -43,7 +43,7 @@ function AlertsSection({ al, prefs }: { al: AlertsApi; prefs: Prefs }) {
       {!alerts.on ? (
         <>
           <div className="row">
-            <span>A heads-up before you leave, only when the weather changes your plan</span>
+            <span>A heads-up the evening before, only when tomorrow stands out</span>
             {avail === "ready" && prefs.days.length > 0 && (
               <button
                 className="btn btn--primary btn--sm"
@@ -74,16 +74,20 @@ function AlertsSection({ al, prefs }: { al: AlertsApi; prefs: Prefs }) {
       ) : (
         <>
           {!prefs.days.length && <p className="muted small">No alerts will be sent: pick at least one day above.</p>}
+          <label className="row">
+            <span>Evening message about tomorrow</span>
+            <input type="time" value={alerts.evening} onChange={(e) => e.target.value && al.change({ evening: e.target.value })} />
+          </label>
           <div className="row">
-            <span>Before you leave ({prefs.leave})</span>
+            <span>If it changes before you leave ({prefs.leave})</span>
             <Seg label="Alert before you leave" value={onOff(alerts.trips.leave)} options={[["on", "On"], ["off", "Off"]]} onChange={(v) => al.change({ trips: { ...alerts.trips, leave: v === "on" } })} />
           </div>
           <div className="row">
-            <span>Before you head home ({prefs.ret})</span>
+            <span>If it changes before you head home ({prefs.ret})</span>
             <Seg label="Alert before you head home" value={onOff(alerts.trips.ret)} options={[["on", "On"], ["off", "Off"]]} onChange={(v) => al.change({ trips: { ...alerts.trips, ret: v === "on" } })} />
           </div>
           <div className="row">
-            <span>How early</span>
+            <span>How early for changes</span>
             <Seg
               label="How early to alert"
               value={String(alerts.lead)}

@@ -26,17 +26,19 @@ const K = {
   lastOpen: "fc.lastOpen",
   alerts: "fc.alerts",
   cardSeen: "fc.alertsCardSeen",
+  eveningSeen: "fc.eveningNoticeSeen",
 };
 
 export type AlertPrefs = {
   on: boolean;
   lead: Lead;
+  evening: string; // when the message about tomorrow goes
   trips: { leave: boolean; ret: boolean };
   useName: boolean;
   snoozedUntil: number; // the opt-in card stays away until then
 };
 
-export const DEFAULT_ALERTS: AlertPrefs = { on: false, lead: 30, trips: { leave: true, ret: true }, useName: true, snoozedUntil: 0 };
+export const DEFAULT_ALERTS: AlertPrefs = { on: false, lead: 30, evening: "20:00", trips: { leave: true, ret: true }, useName: true, snoozedUntil: 0 };
 
 const YEAR = 365 * 24 * 3600;
 
@@ -115,6 +117,8 @@ export const store = {
 
   getCardSeen: () => read<boolean>(K.cardSeen) === true,
   setCardSeen: () => write(K.cardSeen, true),
+  getEveningSeen: () => read<boolean>(K.eveningSeen) === true,
+  setEveningSeen: () => write(K.eveningSeen, true),
   getAlerts: (): AlertPrefs => ({ ...DEFAULT_ALERTS, ...(read<Partial<AlertPrefs>>(K.alerts) ?? {}) }),
   setAlerts: (a: AlertPrefs) => write(K.alerts, a),
 

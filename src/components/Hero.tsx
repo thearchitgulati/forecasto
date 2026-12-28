@@ -39,38 +39,25 @@ function Outlined({ text, word }: { text: string; word: string }) {
   );
 }
 
-function allClear(w: Weather, result: EngineResult, units: Units, coming: Coming[]): Statement {
+/** The trips themselves, in numbers, for a day with nothing that stands out. */
+export type Usual = { trips: string; air: number | null };
+
+function allClear(w: Weather, result: EngineResult, units: Units, coming: Coming[], usual: Usual, checked: string): Statement {
   const day = w.daily.find((d) => d.date === result.targetDate) ?? w.daily[0];
-  const kind = iconKind(day.code);
-  const when = result.target === "today" ? "today" : "tomorrow";
-  // Unhealthy air shows as a hazy sky: say so rather than calling the day clear or grey.
-  const aqi = w.current.aqi;
-  if (result.target === "today" && aqi !== null && aqi >= 151)
-    return {
-      headline: "Hazy air today.",
-      emphasis: "Hazy",
-      detail: `The air is unhealthy (AQI ${Math.round(aqi)}). Limit time outdoors and keep car windows up. Nothing else needs a change of plans.`,
-      footer: { label: "AQI", value: String(Math.round(aqi)) },
-    };
+  const when = result.target;
   const footer = { label: result.target === "today" ? "High today" : "High tomorrow", value: fmtTemp(day.max, units) };
-  // Trips are fine, but something is on the way: lead with that.
-  const next = coming.find((c) => c.soon);
+  // Something serious is on the way outside the trips: lead with that. Bad air that hasn't changed isn't news.
+  const next = coming.find((c) => c.soon && /storm|snow|ice|fog|wind|heavy/i.test(c.title));
   if (next) {
     const whenWord = next.when.toLowerCase();
-    return {
-      headline: `${next.title} ${whenWord}.`,
-      emphasis: whenWord,
-      detail: `${next.detail} ${result.commuteDay ? `Your trips ${when} look fine.` : ""}`.trim(),
-      footer,
-    };
+    return { headline: `${next.title} ${whenWord}.`, emphasis: whenWord, detail: next.detail, footer };
   }
-  const [headline, emphasis] = kind === "sun" ? [`Clear skies ${when}. Enjoy it.`, "Clear"] : [`Nothing to plan around ${when}.`, "Nothing"];
+  const air = usual.air === null ? "" : ` The air is still ${usual.air >= 151 ? "unhealthy" : "poor"} (AQI ${usual.air}).`;
+  const sunny = iconKind(day.code) === "sun" && usual.air === null;
   return {
-    headline,
-    emphasis,
-    detail: result.commuteDay
-      ? `No weather worries for your commute ${when}.`
-      : `Nothing in the forecast needs a change of plans ${when}.`,
+    headline: `Nothing unusual ${when}.`,
+    emphasis: "Nothing",
+    detail: `${usual.trips || (sunny ? "Clear skies." : "No weather worries.")}${air} Checked ${checked}.`,
     footer,
   };
 }
@@ -88,6 +75,7 @@ export function Hero({
   name,
   result,
   coming,
+  usual,
   onPlace,
   onSettings,
   onRefresh,
@@ -100,6 +88,7 @@ export function Hero({
   name: string;
   result: EngineResult | null;
   coming: Coming[];
+  usual: Usual;
   onPlace: () => void;
   onSettings: () => void;
   onRefresh: () => void;
@@ -122,7 +111,7 @@ export function Hero({
       }
     : recs.length
       ? recs[0]
-      : allClear(w, result, units, coming);
+      : allClear(w, result, units, coming, usual, updated.charAt(0).toLowerCase() + updated.slice(1));
 
   const eyebrow = [greeting(w, name), result?.target === "tomorrow" ? "Here’s tomorrow" : null].filter(Boolean).join(" · ");
 

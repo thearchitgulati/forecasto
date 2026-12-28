@@ -39,7 +39,7 @@ export function AlertsCard({ al, prefs, h12, onChooseDays }: { al: AlertsApi; pr
           ? "Add Forecasto to your home screen first: tap the Share button, then Add to Home Screen. Open it from there and you can turn on alerts."
           : noDays
             ? "Alerts go out on your usual days, and none are picked. Choose your days to use them."
-            : `We’ll message you about ${al.alerts.lead} minutes before you leave at ${fmtTime(prefs.leave, h12)}, and before you head home. Only when the weather changes your plan.`}
+            : `When tomorrow stands out, we’ll tell you the evening before, at ${fmtTime(al.alerts.evening, h12)}. Before you leave we only message if that changed.`}
       </p>
       {problem && (
         <p className="alerts-card__problem" role="alert">
@@ -65,11 +65,39 @@ export function AlertsCard({ al, prefs, h12, onChooseDays }: { al: AlertsApi; pr
   );
 }
 
+/** Told once to people who had alerts on before they moved to the evening before. */
+export function AlertsNews({ al, h12, onSettings }: { al: AlertsApi; h12: boolean; onSettings: () => void }) {
+  // Read once: turning alerts on for the first time today mustn't bring this up.
+  const [show, setShow] = useState(() => store.getAlerts().on && !store.getEveningSeen());
+  useEffect(() => {
+    store.setEveningSeen();
+  }, []);
+  if (!show || !al.alerts.on) return null;
+  return (
+    <aside className="card alerts-card" aria-labelledby="alerts-news-h">
+      <h2 id="alerts-news-h" className="alerts-card__title">
+        Alerts now come the evening before
+      </h2>
+      <p className="alerts-card__text">
+        At {fmtTime(al.alerts.evening, h12)}, and only when tomorrow stands out. Before a trip we message only if that changed.
+      </p>
+      <div className="alerts-card__actions">
+        <button className="btn btn--primary btn--sm" onClick={() => setShow(false)}>
+          Got it
+        </button>
+        <button className="btn btn--ghost btn--sm" onClick={onSettings}>
+          Change the time
+        </button>
+      </div>
+    </aside>
+  );
+}
+
 /** Shown when the app was opened from an alert: one tap to say whether it was useful (the only way to rate on iPhone). */
 export function AlertRating() {
-  const [trip] = useState<"leave" | "ret" | null>(() => {
+  const [trip] = useState<"evening" | "leave" | "ret" | null>(() => {
     const t = new URLSearchParams(location.search).get("alert");
-    return t === "leave" || t === "ret" ? t : null;
+    return t === "evening" || t === "leave" || t === "ret" ? t : null;
   });
   const [done, setDone] = useState(false);
   useEffect(() => {

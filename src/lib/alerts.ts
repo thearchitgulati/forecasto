@@ -2,14 +2,19 @@
 // Pure functions shared by the scheduler (server) and the tests. An alert reuses the app's own
 // trip verdict and rules engine, so a notification never disagrees with the home screen.
 
-import { isSnow } from "./snow";
 import type { Mode, Sensitivity, Units, Weather } from "./types";
-import { evaluate, returnForecast } from "./engine";
-import { dayOfWeek, fmtTemp, fmtWind, localStamp, nowStamp, stampToLocal } from "./format";
+import { evaluate, returnForecast, DEFAULT_PREFS } from "./engine";
+import { thresholdsFor } from "./regions";
 import { verdict } from "./verdict";
+import { isSnow } from "./snow";
+import { brief, notable, sentence, TITLE, type Kind, type Notable } from "./notable";
+import { dayOfWeek, fmtTemp, fmtWind, localStamp, nowStamp, stampToLocal } from "./format";
 import { addDays, isOvernight } from "./shift";
 
-export type Trip = "leave" | "ret";
+/** "evening" is the message the day before about all of tomorrow; the others only follow a change. */
+export type Trip = "evening" | "leave" | "ret";
+export const DEFAULT_EVENING = "20:00";
+const EVENING_WINDOW = 180; // how late the evening message may still go, if the scheduler is behind
 export const LEADS = [15, 30, 60] as const;
 export type Lead = (typeof LEADS)[number];
 
@@ -25,10 +30,12 @@ export type AlertRecord = {
   units: Units;
   h12: boolean;
   lead: Lead;
-  trips: Record<Trip, boolean>;
+  trips: Record<"leave" | "ret", boolean>;
   useName: boolean;
   offset: number; // last known UTC offset of the place, in seconds
-  sent: Partial<Record<Trip, string>>; // trip -> local date an alert was last sent
+  sent: Partial<Record<Trip, string>>; // trip -> local date an alert was last sent (for "evening", the day it was about)
+  evening?: string; // when the evening message goes, "HH:MM"
+  told?: { date: string; kinds: string[] }; // what the evening message said, so only changes follow
   createdAt: number;
   seenAt?: number; // last time the app on this device checked in
 };
@@ -42,7 +49,7 @@ export function isStale(r: AlertRecord, nowMs: number): boolean {
 
 export type AlertMessage = { title: string; body: string; tag: string; url: string; trip: Trip; date: string };
 
-const timeOf = (r: AlertRecord, trip: Trip) => (trip === "leave" ? r.prefs.leave : r.prefs.ret);
+const timeOf = (r: AlertRecord, trip: "leave" | "ret") => (trip === "leave" ? r.prefs.leave : r.prefs.ret);
 
 /**
  * Trips whose alert is due now. An alert is due from (trip time minus lead) until the trip starts, so a late
@@ -53,6 +60,16 @@ export function tripsDue(r: AlertRecord, nowMs: number, utcOffsetSeconds: number
   const nowS = nowStamp(utcOffsetSeconds, nowMs);
   const today = stampToLocal(nowS).slice(0, 10);
   const out: { trip: Trip; date: string }[] = [];
+  // The evening before. A night shift has no useful "evening before", so it hears a few hours ahead.
+  if (r.trips.leave || r.trips.ret) {
+    for (const date of [today, addDays(today, 1)]) {
+      if (!r.prefs.days.includes(dayOfWeek(date)) || r.sent.evening === date) continue;
+      const leaveS = localStamp(`${date}T${r.prefs.leave.slice(0, 5)}`);
+      const start = isOvernight(r.prefs) ? leaveS - 180 : localStamp(`${addDays(date, -1)}T${r.evening ?? DEFAULT_EVENING}`);
+      const end = Math.min(start + EVENING_WINDOW, leaveS - r.lead);
+      if (nowS >= start - slack && nowS < end + slack) out.push({ trip: "evening", date });
+    }
+  }
   for (const trip of ["leave", "ret"] as const) {
     if (!r.trips[trip]) continue;
     // Tomorrow too: the alert for a trip just after midnight is due the evening before.
@@ -69,29 +86,66 @@ export function tripsDue(r: AlertRecord, nowMs: number, utcOffsetSeconds: number
 }
 
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+const keyOf = (n: Notable) => `${n.leg}:${n.kind as Kind}`;
 
-/** The alert for one trip, or null when the day is fine (alerts only fire when it matters). */
-export function buildAlert(w: Weather, r: AlertRecord, trip: Trip, date: string, nowMs: number, work: Weather | null = null): AlertMessage | null {
-  const hm = timeOf(r, trip);
+function plainTrip(w: Weather, r: AlertRecord, trip: "leave" | "ret", date: string, work: Weather | null): Built | null {
   const at = trip === "ret" ? returnForecast(w, work) : w;
-  const hour = at.hourly.find((h) => h.time === `${date}T${hm.slice(0, 2)}:00`);
+  const hour = at.hourly.find((h) => h.time === `${date}T${timeOf(r, trip).slice(0, 2)}:00`);
   if (!hour) return null;
   const v = verdict(hour, r.place.countryCode, at.hourly, r.prefs.sensitive);
   if (v.tone === "ok") return null;
+  const name = r.useName ? r.prefs.name.trim() : "";
+  const when = trip === "leave" ? "when you leave" : "on your way home";
+  return {
+    title: name ? `${name}, ${lowerFirst(v.text)} ${when}` : `${v.text} ${when}`,
+    body: `${fmtTemp(hour.temp, r.units, true)}, feels ${fmtTemp(hour.feels, r.units, true)}. ${isSnow(hour) ? "Snow" : "Rain"} ${hour.pop}%, gusts ${fmtWind(hour.gust, r.units)}.`,
+    tag: `${trip}-${date}`,
+    url: `/?alert=${trip}`,
+    trip,
+    date,
+    kinds: [],
+  };
+}
+
+/** A sent message, plus what it covered, for the next one to compare against. */
+export type Built = AlertMessage & { kinds: string[] };
+
+/**
+ * The alert due now, or null when there is nothing worth saying. In the evening that means tomorrow stands
+ * out; before a trip it means something has turned up since the evening message.
+ */
+export function buildAlert(w: Weather, r: AlertRecord, trip: Trip, date: string, nowMs: number, work: Weather | null = null): Built | null {
+  const prefs = { ...DEFAULT_PREFS, ...r.prefs };
+  const startDay = trip === "ret" && isOvernight(prefs) ? addDays(date, -1) : date;
+  const nowS = nowStamp(w.utcOffsetSeconds, nowMs);
+  // Outside the launch countries there are no local norms to judge by: a plain note about the trip.
+  if (!thresholdsFor(r.place.countryCode)) return trip === "evening" ? null : plainTrip(w, r, trip, date, work);
+  let list = notable(w, prefs, r.place.countryCode, r.units, r.h12, startDay, work, nowS);
+  if (trip !== "evening") {
+    const told = r.told?.date === startDay ? r.told.kinds : [];
+    list = list.filter((n) => n.leg === trip && !told.includes(keyOf(n)));
+  }
+  if (!list.length) return null;
 
   const name = r.useName ? r.prefs.name.trim() : "";
-  const res = evaluate(w, r.prefs, r.place.countryCode, r.units, r.h12, nowMs, work);
-  const top = res?.recommendations[0];
-
-  let title: string;
-  let body: string;
-  if (top) {
-    title = name ? `${name}, ${lowerFirst(top.headline)}` : top.headline;
-    body = top.detail;
-  } else {
-    const when = trip === "leave" ? "when you leave" : "on your way home";
-    title = name ? `${name}, ${lowerFirst(v.text)} ${when}` : `${v.text} ${when}`;
-    body = `${fmtTemp(hour.temp, r.units, true)}, feels ${fmtTemp(hour.feels, r.units, true)}. ${isSnow(hour) ? "Snow" : "Rain"} ${hour.pop}%, gusts ${fmtWind(hour.gust, r.units)}.`;
-  }
-  return { title, body, tag: `${trip}-${date}`, url: `/?alert=${trip}`, trip, date };
+  const what = list
+    .slice(0, 2)
+    .map((n, i) => (i ? TITLE[n.kind].toLowerCase() : TITLE[n.kind]))
+    .join(" and ");
+  const when = trip === "evening" ? (isOvernight(prefs) ? "tonight" : "tomorrow") : trip === "leave" ? "when you leave" : "on your way home";
+  const title = `${what} ${when}`;
+  // In the evening, say each thing briefly with one tip; a trip has room for the fuller advice.
+  const res = trip === "evening" ? null : evaluate(w, r.prefs, r.place.countryCode, r.units, r.h12, nowMs, work);
+  const body = res
+    ? brief(res, list, r.units, r.h12)[0].detail
+    : [...list.slice(0, 3).map((n) => `${n.text}.`), list.find((n) => n.tip)?.tip].filter(Boolean).join(" ") || sentence(list[0]);
+  return {
+    title: name ? `${name}, ${lowerFirst(title)}` : title,
+    body,
+    tag: `${trip}-${date}`,
+    url: `/?alert=${trip}`,
+    trip,
+    date,
+    kinds: list.map(keyOf),
+  };
 }

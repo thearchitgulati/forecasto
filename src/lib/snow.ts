@@ -12,7 +12,7 @@ export const isSnow = (h: Pick<Hour, "code">) => SNOW.includes(h.code);
 
 /**
  * Freezing rain, or at/below freezing with rain or snow in this hour or the 12 before it.
- * `hours` is the whole forecast, which starts the day before today.
+ * `hours` is the whole forecast, which starts a week before today.
  */
 export function iceRisk(h: Pick<Hour, "time" | "code" | "temp">, hours: Pick<Hour, "time" | "code" | "precip">[]): Ice {
   if (FREEZING.includes(h.code)) return "freezing-rain";

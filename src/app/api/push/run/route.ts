@@ -59,8 +59,8 @@ async function run(req: Request) {
     for (const r of group) {
       for (const { trip, date } of tripsDue(r, now, w.utcOffsetSeconds)) {
         tally.due++;
-        // Work's forecast is only fetched when a trip home is due. If it fails, Home's is used.
-        const work = trip === "ret" && r.work ? await forecast(placeKey(r.work)).catch(() => null) : null;
+        // Work's forecast is only fetched when it covers a trip home. If it fails, Home's is used.
+        const work = trip !== "leave" && r.work ? await forecast(placeKey(r.work)).catch(() => null) : null;
         const msg = buildAlert(w, r, trip, date, now, work);
         if (!msg) {
           tally.quiet++; // the day is fine: say nothing
@@ -70,7 +70,8 @@ async function run(req: Request) {
           tally.capped++;
           continue;
         }
-        const res = await sendPush(r.sub, msg);
+        const { kinds, ...payload } = msg;
+        const res = await sendPush(r.sub, payload);
         if (res === "gone") {
           await deleteRecord(r.id);
           tally.gone++;
@@ -80,8 +81,10 @@ async function run(req: Request) {
           tally.failed++; // stays due, so the next run inside the catch-up window retries
           continue;
         }
-        await markSent(r, trip, date, w.utcOffsetSeconds);
+        const told = trip === "evening" ? { date, kinds } : undefined;
+        await markSent(r, trip, date, w.utcOffsetSeconds, told);
         r.sent = { ...r.sent, [trip]: date };
+        if (told) r.told = told;
         tally[res]++;
       }
     }

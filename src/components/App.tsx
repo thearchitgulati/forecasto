@@ -2,9 +2,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Place, Prefs, Units, Weather } from "@/lib/types";
 import { evaluate, returnForecast, DEFAULT_PREFS } from "@/lib/engine";
-import { defaultUnits, uses12h } from "@/lib/regions";
+import { brief, notable } from "@/lib/notable";
+import { retDate } from "@/lib/shift";
+import type { Usual } from "./Hero";
+import { defaultUnits, thresholdsFor, uses12h } from "@/lib/regions";
 import { isDarkSky, skyKind } from "@/lib/conditions";
-import { fmtTime, nowStamp, stampToLocal } from "@/lib/format";
+import { fmtTemp, fmtTime, localStamp, nowStamp, stampToLocal } from "@/lib/format";
 import { comingUp, comingUpGrouped } from "@/lib/comingup";
 import { store } from "@/lib/storage";
 import { ACTIVITIES, hasActivities, suggest, type ActivityPrefs } from "@/lib/activities";
@@ -19,7 +22,7 @@ import { Hero } from "./Hero";
 import { Trips } from "./Trips";
 import { BrandLockup } from "./BrandMark";
 import { TimeAgo } from "./TimeAgo";
-import { AlertRating, AlertsCard } from "./AlertsCard";
+import { AlertRating, AlertsCard, AlertsNews } from "./AlertsCard";
 import { useAlerts } from "./useAlerts";
 import { SeasonCard } from "./SeasonCard";
 import { useWorkForecast } from "./useWorkForecast";
@@ -184,6 +187,32 @@ function Main({ boot }: { boot: Boot }) {
     [weather, workForecast.data, place, prefs, units.temp, units.wind, h12, tick],
   );
 
+  // Show only what stands out: an everyday cold or smoggy morning isn't announced as news.
+  const brieflyFor = (): { result: typeof result; usual: Usual } => {
+    const none = { result, usual: { trips: "", air: null } };
+    if (!result || !weather || !place) return none;
+    const now = nowStamp(weather.utcOffsetSeconds);
+    const all = { ...DEFAULT_PREFS, ...prefs };
+    if (!all.modes.length) all.modes = DEFAULT_PREFS.modes;
+    const list = notable(weather, all, place.countryCode, units, h12, result.tripDate, workForecast.data, now);
+    const trips = result.commuteDay
+      ? [
+          { f: weather, date: result.tripDate, hm: all.leave },
+          { f: returnForecast(weather, workForecast.data), date: retDate(result.tripDate, all), hm: all.ret },
+        ].flatMap(({ f, date, hm }) => f.hourly.filter((h) => h.time === `${date}T${hm.slice(0, 2)}:00` && localStamp(h.time) + 60 > now).map((h) => ({ h, hm })))
+      : [];
+    const limit = thresholdsFor(place.countryCode, all.sensitive)?.aqi ?? 151;
+    const worst = Math.max(0, ...trips.map((x) => x.h.aqi ?? 0));
+    return {
+      result: { ...result, recommendations: brief(result, list, units, h12) },
+      usual: {
+        trips: trips.length ? `Feels like ${trips.map((x) => `${fmtTemp(x.h.feels, units)} at ${fmtTime(x.hm, h12)}`).join(" and ")}.` : "",
+        air: worst >= limit ? worst : null,
+      },
+    };
+  };
+  const shown = brieflyFor();
+
   const coming = weather && place ? comingUp(weather, place.countryCode, units, h12, nowStamp(weather.utcOffsetSeconds)) : [];
   const comingList = weather && place ? comingUpGrouped(weather, place.countryCode, units, h12, nowStamp(weather.utcOffsetSeconds)) : [];
 
@@ -204,12 +233,14 @@ function Main({ boot }: { boot: Boot }) {
       if (hasActivities(store.getActivities()) && !prefs.days.includes(dayOfWeek(day))) track("activity_dayoff_open");
     }
     if (!result) return;
-    const sig = `${result.targetDate}:${result.recommendations.map((r) => r.id).join(",")}`;
+    const sig = `${result.targetDate}:${(shown.result?.recommendations ?? []).map((r) => r.id).join(",")}`;
     if (sig === lastShown.current) return;
     lastShown.current = sig;
-    if (result.recommendations.length)
-      track("recommendation_shown", { ids: result.recommendations.map((r) => r.id).join(","), count: result.recommendations.length });
+    if ((shown.result?.recommendations ?? []).length)
+      track("recommendation_shown", { ids: (shown.result?.recommendations ?? []).map((r) => r.id).join(","), count: (shown.result?.recommendations ?? []).length });
     else track("all_clear_shown");
+    // `shown` follows from these.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [weather, place, onboarded, result, prefs.days]);
 
   if (!onboarded || !place) {
@@ -243,8 +274,9 @@ function Main({ boot }: { boot: Boot }) {
               place={place}
               units={units}
               name={prefs.name.trim()}
-              result={result}
+              result={shown.result}
               coming={coming}
+              usual={shown.usual}
               onPlace={() => setSheet("place")}
               onSettings={() => setSheet("settings")}
               onRefresh={() => {
@@ -257,6 +289,7 @@ function Main({ boot }: { boot: Boot }) {
           </div>
           <main className="home__sheet">
             <AlertRating />
+            <AlertsNews al={al} h12={h12} onSettings={() => setSheet("settings")} />
             {(status === "error" || status === "offline") && (
               <div className="notice" role="alert">
                 <span>
@@ -268,9 +301,9 @@ function Main({ boot }: { boot: Boot }) {
               </div>
             )}
             <ComingUp items={comingList} />
-            {al.offer && !!result?.recommendations.length && <AlertsCard al={al} prefs={prefs} h12={h12} onChooseDays={() => setSheet("settings")} />}
+            {al.offer && !!shown.result?.recommendations.length && <AlertsCard al={al} prefs={prefs} h12={h12} onChooseDays={() => setSheet("settings")} />}
             <SeasonCard place={place} weather={weather} />
-            {!work && !workDismissed && !(al.offer && result?.recommendations.length) && (
+            {!work && !workDismissed && !(al.offer && shown.result?.recommendations.length) && (
               <WorkCard
                 onAdd={() => setSheet("work")}
                 onDismiss={() => {
@@ -297,7 +330,7 @@ function Main({ boot }: { boot: Boot }) {
               />
             </div>
             <ActivityCard items={suggestions} date={today} onEdit={() => setSheet("activities")} />
-            {isLaunchCountry(place.countryCode) && !hasActivities(activities) && !activitiesDismissed && !(al.offer && result?.recommendations.length) && !(!work && !workDismissed) && (
+            {isLaunchCountry(place.countryCode) && !hasActivities(activities) && !activitiesDismissed && !(al.offer && shown.result?.recommendations.length) && !(!work && !workDismissed) && (
               <ActivityOffer
                 onAdd={() => setSheet("activities")}
                 onDismiss={() => {

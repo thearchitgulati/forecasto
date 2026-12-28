@@ -60,6 +60,7 @@ export async function syncAlerts(sub: PushSubscription, c: SyncContext): Promise
       units: c.units,
       h12: c.h12,
       lead: c.alerts.lead,
+      evening: c.alerts.evening,
       trips: c.alerts.trips,
       useName: c.alerts.useName,
     }),
