@@ -2556,6 +2556,7 @@ a {
   }
 }
 
+.row input[type="date"],
 .row input[type="time"] {
   font: inherit;
   color: inherit;
@@ -2591,4 +2592,8 @@ a {
   display: grid;
   gap: 18px;
   margin-top: 18px;
+}
+
+.settings .days {
+  margin-top: 10px;
 }

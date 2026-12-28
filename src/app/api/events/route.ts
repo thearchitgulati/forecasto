@@ -31,6 +31,7 @@ const EVENTS = new Set([
   "work_added",
   "work_removed",
   "activity_added",
+  "plan_added",
   "question_asked",
   "activity_removed",
   "activity_dayoff_open",

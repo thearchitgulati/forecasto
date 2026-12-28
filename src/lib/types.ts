@@ -66,6 +66,8 @@ export type Prefs = {
   leave: string; // "HH:MM"
   ret: string; // "HH:MM"
   days: number[]; // 0 = Sunday … 6 = Saturday
+  /** False when the person doesn't travel at set times: no trips are shown or judged. */
+  commute?: boolean;
   /** Weather the user finds harder: warnings start sooner for these. */
   sensitive?: Sensitivity[];
 };

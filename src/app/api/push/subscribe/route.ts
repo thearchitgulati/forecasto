@@ -3,22 +3,39 @@ import { allowedEndpoint } from "@/lib/server/push";
 import { getRecord, putRecord, recordId, storeConfigured } from "@/lib/server/store";
 import { LEADS, type AlertRecord, type Lead, DEFAULT_EVENING } from "@/lib/alerts";
 import type { Mode, Sensitivity } from "@/lib/types";
+import { MAX_PLANS, type Plan, type PlanKind } from "@/lib/plans";
 
 const MODES: Mode[] = ["car", "transit", "bike", "walk"];
 const SENSITIVE: Sensitivity[] = ["cold", "heat", "rain", "air"];
 const b64url = /^[A-Za-z0-9_-]{16,200}={0,2}$/;
 const hhmm = /^([01]\d|2[0-3]):[0-5]\d$/;
+const KINDS: PlanKind[] = ["school", "washing", "other"];
+const weekdays = (v: unknown): number[] => (Array.isArray(v) ? [...new Set<number>(v.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))] : []);
+const text = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, max) : "");
+
+/** Anything malformed is left out rather than stored. */
+function cleanPlans(v: unknown): Plan[] {
+  if (!Array.isArray(v)) return [];
+  return v.slice(0, MAX_PLANS).flatMap((p) => {
+    const name = text(p?.name, 40);
+    const date = typeof p?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.date) ? p.date : undefined;
+    const days = date ? [] : weekdays(p?.days);
+    if (!name || !KINDS.includes(p.kind) || !hhmm.test(p.from ?? "") || !hhmm.test(p.to ?? "") || p.from >= p.to || (!date && !days.length)) return [];
+    return [{ id: text(p.id, 24), kind: p.kind as PlanKind, name, days, date, from: p.from, to: p.to }];
+  });
+}
+
 const num = (v: unknown, min: number, max: number) => (typeof v === "number" && Number.isFinite(v) && v >= min && v <= max ? v : null);
 
 /** Create or update this device's alert record. Everything is validated and rebuilt field by field, never stored as received. */
 export async function POST(req: Request) {
   if (!storeConfigured()) return json({ error: "Alerts are not available" }, 503);
   if (rateLimited(req, 20)) return json({ error: "Too many requests" }, 429);
-  const text = await req.text();
-  if (text.length > 4000) return json({ error: "Too large" }, 413);
+  const raw = await req.text();
+  if (raw.length > 4000) return json({ error: "Too large" }, 413);
   let b: Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
   try {
-    b = JSON.parse(text);
+    b = JSON.parse(raw);
   } catch {
     return json({ error: "Invalid JSON" }, 400);
   }
@@ -52,6 +69,7 @@ export async function POST(req: Request) {
     sub: { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } },
     place: { lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100, countryCode: cc },
     work,
+    plans: cleanPlans(b.plans),
     prefs: { name: b.useName !== false && typeof p.name === "string" ? p.name.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 40) : "", modes, leave: p.leave, ret: p.ret, days, sensitive },
     units: { temp: b.units?.temp === "f" ? "f" : "c", wind: b.units?.wind === "mph" ? "mph" : "kmh" },
     h12: b.h12 === true,

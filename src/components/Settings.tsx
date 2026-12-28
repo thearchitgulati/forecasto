@@ -24,11 +24,14 @@ function Seg<T extends string>({ value, options, onChange, label }: { value: T; 
   );
 }
 
-function AlertsSection({ al, prefs }: { al: AlertsApi; prefs: Prefs }) {
+function AlertsSection({ al, prefs, plans }: { al: AlertsApi; prefs: Prefs; plans: number }) {
   const { alerts, avail } = al;
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const onOff = (v: boolean): "on" | "off" => (v ? "on" : "off");
+  const commute = prefs.commute !== false;
+  // Something to send about: a usual travel day, or a plan.
+  const some = (commute && prefs.days.length > 0) || plans > 0;
   const test = async () => {
     setBusy(true);
     setMsg("");
@@ -44,7 +47,7 @@ function AlertsSection({ al, prefs }: { al: AlertsApi; prefs: Prefs }) {
         <>
           <div className="row">
             <span>A heads-up the evening before, only when tomorrow stands out</span>
-            {avail === "ready" && prefs.days.length > 0 && (
+            {avail === "ready" && some && (
               <button
                 className="btn btn--primary btn--sm"
                 disabled={busy}
@@ -61,7 +64,7 @@ function AlertsSection({ al, prefs }: { al: AlertsApi; prefs: Prefs }) {
               </button>
             )}
           </div>
-          {!prefs.days.length && <p className="muted small">Alerts go out on your usual days. Pick at least one day above to turn them on.</p>}
+          {!some && <p className="muted small">{commute ? "Alerts go out on your usual days. Pick at least one day above, or add a plan, to turn them on." : "Add a plan to turn alerts on."}</p>}
           {avail === "denied" && <p className="muted small">Notifications are blocked. Allow them for Forecasto in your browser settings to turn alerts on.</p>}
           {avail === "needs-install" && <p className="muted small">On iPhone, add Forecasto to your home screen first (Share, then Add to Home Screen), then open it from there.</p>}
           {avail === "unsupported" && <p className="muted small">This browser can’t show alerts.</p>}
@@ -73,28 +76,32 @@ function AlertsSection({ al, prefs }: { al: AlertsApi; prefs: Prefs }) {
         </>
       ) : (
         <>
-          {!prefs.days.length && <p className="muted small">No alerts will be sent: pick at least one day above.</p>}
+          {!some && <p className="muted small">No alerts will be sent: {commute ? "pick at least one day above, or add a plan." : "add a plan."}</p>}
           <label className="row">
             <span>Evening message about tomorrow</span>
             <input type="time" value={alerts.evening} onChange={(e) => e.target.value && al.change({ evening: e.target.value })} />
           </label>
-          <div className="row">
-            <span>If it changes before you leave ({prefs.leave})</span>
-            <Seg label="Alert before you leave" value={onOff(alerts.trips.leave)} options={[["on", "On"], ["off", "Off"]]} onChange={(v) => al.change({ trips: { ...alerts.trips, leave: v === "on" } })} />
-          </div>
-          <div className="row">
-            <span>If it changes before you head home ({prefs.ret})</span>
-            <Seg label="Alert before you head home" value={onOff(alerts.trips.ret)} options={[["on", "On"], ["off", "Off"]]} onChange={(v) => al.change({ trips: { ...alerts.trips, ret: v === "on" } })} />
-          </div>
-          <div className="row">
-            <span>How early for changes</span>
-            <Seg
-              label="How early to alert"
-              value={String(alerts.lead)}
-              options={LEADS.map((l) => [String(l), `${l} min`] as [string, string])}
-              onChange={(v) => al.change({ lead: Number(v) as (typeof LEADS)[number] })}
-            />
-          </div>
+          {commute && (
+            <>
+              <div className="row">
+                <span>If it changes before you leave ({prefs.leave})</span>
+                <Seg label="Alert before you leave" value={onOff(alerts.trips.leave)} options={[["on", "On"], ["off", "Off"]]} onChange={(v) => al.change({ trips: { ...alerts.trips, leave: v === "on" } })} />
+              </div>
+              <div className="row">
+                <span>If it changes before you head home ({prefs.ret})</span>
+                <Seg label="Alert before you head home" value={onOff(alerts.trips.ret)} options={[["on", "On"], ["off", "Off"]]} onChange={(v) => al.change({ trips: { ...alerts.trips, ret: v === "on" } })} />
+              </div>
+              <div className="row">
+                <span>How early for changes</span>
+                <Seg
+                  label="How early to alert"
+                  value={String(alerts.lead)}
+                  options={LEADS.map((l) => [String(l), `${l} min`] as [string, string])}
+                  onChange={(v) => al.change({ lead: Number(v) as (typeof LEADS)[number] })}
+                />
+              </div>
+            </>
+          )}
           {prefs.name.trim() && (
             <div className="row">
               <span>Use my name in alerts</span>
@@ -142,7 +149,9 @@ export function Settings({
   onReset,
   activities,
   onActivities,
+  plans,
 }: {
+  plans: number;
   activities: ActivityPrefs;
   onActivities: (a: ActivityPrefs) => void;
   work: Place | null;
@@ -237,9 +246,15 @@ export function Settings({
             <SensitivityPicker value={prefs.sensitive ?? []} onChange={(sensitive) => onPrefs({ ...prefs, sensitive })} />
           </div>
           <div className="field">
-            <span>Your usual times and days</span>
-            <TimesPicker prefs={prefs} onChange={onPrefs} showDays />
+            <span>Do you travel at set times?</span>
+            <Seg label="Travel at set times" value={prefs.commute === false ? "no" : "yes"} options={[["yes", "Yes"], ["no", "No"]]} onChange={(v) => onPrefs({ ...prefs, commute: v === "yes" })} />
           </div>
+          {prefs.commute !== false && (
+            <div className="field">
+              <span>Your usual times and days</span>
+              <TimesPicker prefs={prefs} onChange={onPrefs} showDays />
+            </div>
+          )}
         </section>
 
         {isLaunchCountry(place.countryCode) && (
@@ -250,7 +265,7 @@ export function Settings({
           </section>
         )}
 
-        {al.enabled && <AlertsSection al={al} prefs={prefs} />}
+        {al.enabled && <AlertsSection al={al} prefs={prefs} plans={plans} />}
 
         <section>
           <h3>App</h3>

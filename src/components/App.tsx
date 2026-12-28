@@ -1,4 +1,6 @@
 "use client";
+import { nextDate, planHeadline, readPlan, type Plan, type PlanKind } from "@/lib/plans";
+import { PlansCard, PlansSheet, type PlanRow } from "./Plans";
 import { changeNote, remember, type Seen } from "@/lib/changes";
 import { outing, rainLine, swingLine } from "@/lib/windows";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -36,6 +38,8 @@ import { InstallPrompt, useInstall } from "./Install";
 
 type Status = "idle" | "loading" | "refreshing" | "ok" | "error" | "offline";
 const STALE_MS = 15 * 60_000;
+
+const WEEKDAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 type Boot = { place: Place | null; prefs: Prefs; units: Units | null; onboarded: boolean; weather: Weather | null };
 
@@ -81,7 +85,10 @@ function Main({ boot }: { boot: Boot }) {
   const [status, setStatus] = useState<Status>(
     !boot.weather ? "loading" : Date.now() - boot.weather.fetchedAt < STALE_MS ? "ok" : "refreshing",
   );
-  const [sheet, setSheet] = useState<"none" | "settings" | "place" | "work" | "activities" | "ask">("none");
+  const [sheet, setSheet] = useState<"none" | "settings" | "place" | "work" | "activities" | "ask" | "plans">("none");
+  const [plans, setPlansState] = useState<Plan[]>(() => (typeof window === "undefined" ? [] : store.getPlans()));
+  // Without set travel times there are no trips: every screen reads the day as an ordinary one.
+  const effective = useMemo(() => (prefs.commute === false ? { ...prefs, days: [] } : prefs), [prefs]);
   const [work, setWorkState] = useState<Place | null>(() => store.getWork());
   const [workDismissed, setWorkDismissed] = useState(() => store.getWorkDismissed());
   const [activities, setActivitiesState] = useState<ActivityPrefs>(() => store.getActivities());
@@ -93,7 +100,7 @@ function Main({ boot }: { boot: Boot }) {
   const units: Units = manualUnits ?? defaultUnits(place?.countryCode);
   const h12 = uses12h(place?.countryCode);
   const workForecast = useWorkForecast(work, weather?.fetchedAt ?? null);
-  const al = useAlerts({ place, work, prefs, units, h12, offset: weather ? weather.utcOffsetSeconds : null });
+  const al = useAlerts({ place, work, prefs: effective, plans, units, h12, offset: weather ? weather.utcOffsetSeconds : null });
 
   // Callers set the "loading"/"refreshing" status; load only reports the outcome.
   const load = useCallback(async (p: Place, manual = false) => {
@@ -183,10 +190,10 @@ function Main({ boot }: { boot: Boot }) {
   };
 
   const result = useMemo(
-    () => (weather && place ? evaluate(weather, prefs, place.countryCode, units, h12, Date.now(), workForecast.data) : null),
+    () => (weather && place ? evaluate(weather, effective, place.countryCode, units, h12, Date.now(), workForecast.data) : null),
     // tick re-evaluates as the clock moves on
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [weather, workForecast.data, place, prefs, units.temp, units.wind, h12, tick],
+    [weather, workForecast.data, place, effective, units.temp, units.wind, h12, tick],
   );
 
   // Show only what stands out: an everyday cold or smoggy morning isn't announced as news.
@@ -194,7 +201,7 @@ function Main({ boot }: { boot: Boot }) {
     const none = { result, usual: { trips: "", air: null }, said: [] as string[], seen: null };
     if (!result || !weather || !place) return none;
     const now = nowStamp(weather.utcOffsetSeconds);
-    const all = { ...DEFAULT_PREFS, ...prefs };
+    const all = { ...DEFAULT_PREFS, ...effective };
     if (!all.modes.length) all.modes = DEFAULT_PREFS.modes;
     const rules = thresholdsFor(place.countryCode, all.sensitive)!;
     const hours = outing(weather, all, result.tripDate, workForecast.data, now);
@@ -255,6 +262,31 @@ function Main({ boot }: { boot: Boot }) {
 
   const placeNow = weather ? nowStamp(weather.utcOffsetSeconds) : 0;
   const today = weather ? stampToLocal(placeNow).slice(0, 10) : "";
+  // A one-off that has been and gone drops out.
+  const livePlans = plans.filter((p) => !p.date || !today || p.date >= today);
+  // Each plan's next day, judged.
+  const planRows: PlanRow[] =
+    weather && place
+      ? livePlans
+          .flatMap((plan) => {
+            const date = nextDate(plan, placeNow);
+            if (!date) return [];
+            const read = readPlan(weather, plan, date, { country: place.countryCode, units, h12, sensitive: prefs.sensitive }, placeNow);
+            const away = Math.round((localStamp(`${date}T00:00`) - localStamp(`${today}T00:00`)) / 1440);
+            const when = away === 0 ? "Today" : away === 1 ? "Tomorrow" : away < 7 ? WEEKDAY[dayOfWeek(date)] : `${WEEKDAY[dayOfWeek(date)]} ${Number(date.slice(8))}`;
+            // Days out, the forecast is less sure.
+            return [{ plan, date, when, read: read && away >= 2 && read.bad ? { ...read, text: `${read.text} May change.` } : read }];
+          })
+          .sort((a, b) => a.date.localeCompare(b.date))
+      : [];
+  const soon = planRows.find((r) => r.read?.bad && (r.when === "Today" || r.when === "Tomorrow"));
+  const planLead = soon?.read ? planHeadline(soon.read, soon.when.toLowerCase()) : null;
+  const setPlans = (next: Plan[], added?: PlanKind) => {
+    setPlansState(next);
+    store.setPlans(next);
+    if (added) track("plan_added", { ids: added });
+  };
+
   const suggestions = weather && place ? suggest(weather, activities, place.countryCode, units, h12, placeNow, prefs.sensitive) : [];
 
   // Analytics: one app_open per session, and what the hero showed.
@@ -318,6 +350,7 @@ function Main({ boot }: { boot: Boot }) {
               coming={coming}
               usual={shown.usual}
               change={change}
+              planLead={planLead}
               onPlace={() => setSheet("place")}
               onSettings={() => setSheet("settings")}
               onRefresh={() => {
@@ -341,24 +374,27 @@ function Main({ boot }: { boot: Boot }) {
                 </button>
               </div>
             )}
-            <Trips
-              w={weather}
-              work={work}
-              workWeather={workForecast.data}
-              workFailed={workForecast.failed}
-              prefs={prefs}
-              place={place}
-              units={units}
-              h12={h12}
-              result={result}
-              dark={isDarkSky(sky)}
-              onEdit={() => setSheet("settings")}
-            />
+            {prefs.commute !== false && (
+              <Trips
+                w={weather}
+                work={work}
+                workWeather={workForecast.data}
+                workFailed={workForecast.failed}
+                prefs={effective}
+                place={place}
+                units={units}
+                h12={h12}
+                result={result}
+                dark={isDarkSky(sky)}
+                onEdit={() => setSheet("settings")}
+              />
+            )}
+            {isLaunchCountry(place.countryCode) && <PlansCard rows={planRows} onEdit={() => setSheet("plans")} />}
             <ComingUp items={comingList} />
             <ActivityCard items={suggestions} date={today} onEdit={() => setSheet("activities")} />
-            {al.offer && !!shown.result?.recommendations.length && <AlertsCard al={al} prefs={prefs} h12={h12} onChooseDays={() => setSheet("settings")} />}
+            {al.offer && !!(shown.result?.recommendations.length || plans.length) && <AlertsCard al={al} prefs={effective} plans={plans.length} h12={h12} onChooseDays={() => setSheet("settings")} />}
             <SeasonCard place={place} weather={weather} />
-            {!work && !workDismissed && !(al.offer && shown.result?.recommendations.length) && (
+            {prefs.commute !== false && !work && !workDismissed && !(al.offer && shown.result?.recommendations.length) && (
               <WorkCard
                 onAdd={() => setSheet("work")}
                 onDismiss={() => {
@@ -408,6 +444,7 @@ function Main({ boot }: { boot: Boot }) {
 
       {sheet === "settings" && (
         <Settings
+          plans={plans.length}
           place={place}
           prefs={prefs}
           units={units}
@@ -433,8 +470,9 @@ function Main({ boot }: { boot: Boot }) {
         />
       )}
       {sheet === "ask" && weather && (
-        <AskSheet ctx={{ w: weather, work: workForecast.data, prefs, activities, country: place.countryCode, units, h12 }} onClose={() => setSheet("none")} />
+        <AskSheet ctx={{ w: weather, work: workForecast.data, prefs: effective, activities, country: place.countryCode, units, h12 }} onClose={() => setSheet("none")} />
       )}
+      {sheet === "plans" && <PlansSheet plans={livePlans} today={today} now={stampToLocal(placeNow).slice(11, 16)} h12={h12} onChange={setPlans} onClose={() => setSheet("none")} />}
       {sheet === "activities" && <ActivitySheet value={activities} onChange={setActivities} onClose={() => setSheet("none")} />}
       {sheet === "work" && (
         <PlaceSheet

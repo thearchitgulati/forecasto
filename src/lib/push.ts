@@ -4,6 +4,7 @@
 import type { Place, Prefs, Units } from "./types";
 import { isStandalone } from "./analytics";
 import type { AlertPrefs } from "./storage";
+import type { Plan } from "./plans";
 
 export type Availability = "unsupported" | "needs-install" | "denied" | "ready";
 
@@ -16,7 +17,7 @@ export function availability(): Availability {
   return Notification.permission === "denied" ? "denied" : "ready";
 }
 
-export type SyncContext = { place: Place; work: Place | null; prefs: Prefs; units: Units; h12: boolean; offset: number; alerts: AlertPrefs };
+export type SyncContext = { place: Place; work: Place | null; prefs: Prefs; plans: Plan[]; units: Units; h12: boolean; offset: number; alerts: AlertPrefs };
 
 const toBytes = (b64: string) => {
   const pad = "=".repeat((4 - (b64.length % 4)) % 4);
@@ -57,6 +58,7 @@ export async function syncAlerts(sub: PushSubscription, c: SyncContext): Promise
       work: c.work ? { lat: c.work.lat, lon: c.work.lon, countryCode: c.work.countryCode } : null,
       offset: c.offset,
       prefs: { name: c.alerts.useName ? c.prefs.name : "", modes: c.prefs.modes, leave: c.prefs.leave, ret: c.prefs.ret, days: c.prefs.days, sensitive: c.prefs.sensitive ?? [] },
+      plans: c.plans,
       units: c.units,
       h12: c.h12,
       lead: c.alerts.lead,

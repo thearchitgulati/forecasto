@@ -201,6 +201,16 @@ export function Onboarding({
               >
                 Skip for now
               </button>
+              <button
+                className="btn btn--ghost"
+                onClick={() => {
+                  track("onboarding_step", { step: 3, result: "answered" });
+                  track("onboarding_done", { count: answered + 1 });
+                  onDone({ ...prefs, commute: false });
+                }}
+              >
+                I don’t travel at set times
+              </button>
             </div>
           </section>
         )}

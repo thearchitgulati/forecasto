@@ -48,7 +48,7 @@ export function useAlerts(ctx: Ctx): AlertsApi {
   });
 
   // Keep the server's record current while alerts are on. If the browser's permission or subscription is gone, switch off.
-  const sig = JSON.stringify([ctx.place, ctx.work, ctx.prefs, ctx.units, ctx.h12, ctx.offset, alerts]);
+  const sig = JSON.stringify([ctx.place, ctx.work, ctx.prefs, ctx.plans, ctx.units, ctx.h12, ctx.offset, alerts]);
   useEffect(() => {
     if (!alerts.on || !enabled || !ctx.place || ctx.offset === null) return;
     const t = setTimeout(async () => {

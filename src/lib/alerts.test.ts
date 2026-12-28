@@ -201,3 +201,20 @@ describe("the evening message", () => {
     expect(buildAlert(foggy, told, "leave", DAY, at("07:35"))!.title).toBe("Maya, fog when you leave");
   });
 });
+
+describe("plans", () => {
+  const rainAtNoon = (t: string) => (t === `${DAY}T12:00` ? { pop: 90, code: 63 } : {});
+  const picnic = { id: "p", kind: "other" as const, name: "Picnic", days: [], date: DAY, from: "11:00", to: "15:00" };
+  const retired = record({ trips: { leave: false, ret: false }, prefs: { ...record().prefs, days: [] }, plans: [picnic] });
+  const evening = at("20:05") - 86400_000;
+
+  it("sends the evening message to someone with a plan and no commute", () => {
+    expect(tripsDue(retired, evening, weather().utcOffsetSeconds)).toContainEqual({ trip: "evening", date: DAY });
+    const m = buildAlert(weather(rainAtNoon), retired, "evening", DAY, evening)!;
+    expect(m.title).toBe("Maya, rain for Picnic tomorrow");
+    expect(m.body).toContain("Picnic: Dry until 12 PM, rain likely to 1 PM.");
+  });
+  it("says nothing when the plan is fine", () => {
+    expect(buildAlert(weather(), retired, "evening", DAY, evening)).toBeNull();
+  });
+});

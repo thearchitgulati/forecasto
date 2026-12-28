@@ -81,6 +81,7 @@ export function Hero({
   coming,
   usual,
   change,
+  planLead,
   onPlace,
   onSettings,
   onRefresh,
@@ -96,6 +97,8 @@ export function Hero({
   usual: Usual;
   /** "Changed since last night: rain now expected." */
   change: string | null;
+  /** A plan the weather gets in the way of, shown when the day itself has nothing to say. */
+  planLead: { headline: string; emphasis: string; detail: string } | null;
   onPlace: () => void;
   onSettings: () => void;
   onRefresh: () => void;
@@ -118,7 +121,9 @@ export function Hero({
       }
     : recs.length
       ? recs[0]
-      : allClear(w, result, units, coming, usual, updated.charAt(0).toLowerCase() + updated.slice(1));
+      : planLead
+        ? { ...planLead, footer: { label: "High today", value: today ? fmtTemp(today.max, units) : fmtTemp(c.temp, units) } }
+        : allClear(w, result, units, coming, usual, updated.charAt(0).toLowerCase() + updated.slice(1));
 
   const eyebrow = [greeting(w, name), result?.target === "tomorrow" ? "Here’s tomorrow" : null].filter(Boolean).join(" · ");
 

@@ -65,6 +65,8 @@ export function questionsFor(c: AskContext, day: Day = startingDay(c), asked: st
     (q) =>
       (q !== "activity" || hasActivities(c.activities)) &&
       (q !== "air" || c.w.aqiAvailable) &&
+      // No set trips, no questions about them.
+      ((q !== "leave" && q !== "home") || c.prefs.commute !== false) &&
       // Today is only worth going back to while its trips are still ahead.
       (q !== "today" || (day === "tomorrow" && startingDay(c) === "today")) &&
       // Tomorrow drops out once the talk has moved there, but is always on the opening screen.
@@ -106,13 +108,15 @@ export function answer(q: QuestionId, c: AskContext, day?: Day): string {
   const x = trips(c, day);
   const at = (h: Hour) => fmtTime(h.time, c.h12, true);
   const temp = (v: number) => fmtTemp(v, c.units);
-  const hours = [x.out, x.back].filter((h): h is Hour => !!h);
+  const trip = c.prefs.commute === false ? outing(c.w, c.prefs, x.date, null, x.nowS, false) : [x.out, x.back];
+  const hours = trip.filter((h): h is Hour => !!h);
   if (!hours.length && DAILY.includes(q)) return "I don’t have the forecast for your trips yet. Try refreshing.";
   const read = (h: Hour, w: Weather) => tripRead(h, w, c.prefs, c.country, c.units, c.h12).text;
   // The same judgement as the headline, so an answer never disagrees with it.
   const prefs = c.prefs.modes.length ? c.prefs : { ...c.prefs, modes: DEFAULT_PREFS.modes };
   // Ask talks about "your trips", so it uses those times whatever the day.
-  const hoursOn = (date: string) => outing(c.w, prefs, date, c.work, x.nowS, true);
+  const commute = c.prefs.commute !== false;
+  const hoursOn = (date: string) => outing(c.w, prefs, date, c.work, x.nowS, commute);
   const rainOn = (date: string) => rainLine(hoursOn(date), t, c.h12);
   const standsOut = (date: string) => withRain(notable(c.w, prefs, c.country, c.units, c.h12, date, c.work, x.nowS), rainOn(date));
   // Asking about tomorrow while today is still on: read the advice as of tomorrow's midnight.
@@ -145,12 +149,12 @@ export function answer(q: QuestionId, c: AskContext, day?: Day): string {
       const what = low <= t.carryJacket ? "Wear a warm jacket" : high >= t.hotRide ? "Dress light and carry water" : high - low >= 8 ? "Bring a layer for the cooler trip" : "Everyday clothes will do";
       const wet = hours.some((h) => h.pop >= t.rainPossible) ? " Take something waterproof too." : "";
       const swing = swingLine(hoursOn(x.date), t, c.h12);
-      return `${what}. It feels like ${temp(low)}${temp(low) === temp(high) ? "" : ` to ${temp(high)}`} on your trips ${x.day}.${swing ? ` ${swing}` : ""}${wet}`;
+      return `${what}. It feels like ${temp(low)}${temp(low) === temp(high) ? "" : ` to ${temp(high)}`} ${commute ? "on your trips " : ""}${x.day}.${swing ? ` ${swing}` : ""}${wet}`;
     }
     case "umbrella": {
       const line = rainOn(x.date);
       if (hours.some((h) => h.pop >= t.rainPossible)) return `Yes, take one ${x.day}.${line ? ` ${line}` : ""}`;
-      if (line) return `Not for your trips ${x.day}. ${line}`;
+      if (line) return commute ? `Not for your trips ${x.day}. ${line}` : `Maybe. ${line}`;
       // Dry trips don't mean a dry day: say so, or it contradicts the day's summary.
       const other = c.w.hourly.find((h) => {
         const hour = Number(h.time.slice(11, 13));

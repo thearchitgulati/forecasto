@@ -8,6 +8,7 @@ import { DEFAULT_PREFS } from "./engine";
 import type { Lead } from "./alerts";
 import type { ActivityPrefs } from "./activities";
 import type { Seen } from "./changes";
+import type { Plan } from "./plans";
 
 const K = {
   prefs: "fc.prefs",
@@ -29,6 +30,7 @@ const K = {
   cardSeen: "fc.alertsCardSeen",
   eveningSeen: "fc.eveningNoticeSeen",
   forecasts: "fc.seenForecasts",
+  plans: "fc.plans",
 };
 
 export type AlertPrefs = {
@@ -140,6 +142,9 @@ export const store = {
     write(K.lastOpen, today);
     return { first: last !== today, returning: last !== null };
   },
+
+  getPlans: () => read<Plan[]>(K.plans) ?? [],
+  setPlans: (p: Plan[]) => write(K.plans, p),
 
   /** What was on screen for a place on a date, to say what has changed. */
   getSeen: (key: string): Seen[] => read<Record<string, Seen[]>>(K.forecasts)?.[key] ?? [],

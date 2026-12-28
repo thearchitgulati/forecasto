@@ -7,11 +7,11 @@ import { store } from "@/lib/storage";
 import type { AlertsApi } from "./useAlerts";
 
 /** The opt-in card, shown under a real warning. On iPhone in Safari it explains the home-screen step first. */
-export function AlertsCard({ al, prefs, h12, onChooseDays }: { al: AlertsApi; prefs: Prefs; h12: boolean; onChooseDays: () => void }) {
+export function AlertsCard({ al, prefs, plans, h12, onChooseDays }: { al: AlertsApi; prefs: Prefs; plans: number; h12: boolean; onChooseDays: () => void }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const needsInstall = al.avail === "needs-install";
-  const noDays = !prefs.days.length; // alerts only go out on the usual days
+  const noDays = !prefs.days.length && !plans; // alerts only go out for usual days and plans
 
   useEffect(() => {
     // Once per device, so the opt-in rate counts people rather than visits.
@@ -38,7 +38,7 @@ export function AlertsCard({ al, prefs, h12, onChooseDays }: { al: AlertsApi; pr
         {needsInstall
           ? "Add Forecasto to your home screen first: tap the Share button, then Add to Home Screen. Open it from there and you can turn on alerts."
           : noDays
-            ? "Alerts go out on your usual days, and none are picked. Choose your days to use them."
+            ? "Alerts go out for your usual days and plans, and none are picked yet."
             : `When tomorrow stands out, we’ll tell you the evening before, at ${fmtTime(al.alerts.evening, h12)}. Before you leave we only message if that changed.`}
       </p>
       {problem && (
